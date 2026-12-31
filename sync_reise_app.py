@@ -259,6 +259,259 @@ def catalog_updates(countries, fixture):
     return [{**c, **found.get(c["id"], {})} for c in countries]
 
 
+# Nature areas: discover country links first, then follow only the public, same-country
+# overview and detail URLs actually linked on the Regenwaldreisen website.
+PARK_ROOTS = {"nationalparks", "nationalparks-und-naturreservate"}
+PARK_INDEX = BASE + "/nationalparks"
+PARK_MAX_PER_COUNTRY = 150
+
+
+def park_path(value, base, cid=None):
+    try:
+        url = https_url(value, base)
+        p = urlsplit(url)
+        parts = p.path.strip("/").split("/")
+        if p.hostname not in SITE_HOSTS or parts[0] not in PARK_ROOTS:
+            return None
+        if len(parts) < 2:
+            return None
+        # A link labelled "Spanien" currently points to Portugal in the global page.
+        # Trust a matching country URL, never the link label alone.
+        if cid and parts[1] not in {cid, cid+"-nationalparks-und-naturreservate",
+                                    cid+"-nationalparks", cid+"-naturreservate"}:
+            return None
+        if len(parts) not in (2, 3) or any(not ID_RE.fullmatch(part) for part in parts):
+            return None
+        return p._replace(query="", fragment="").geturl().rstrip("/")
+    except (ValueError, TypeError, IndexError):
+        return None
+
+
+def park_fetch(url, fixture, filename):
+    # Browser-saved test HTML may be a UTF-8 fragment without a meta charset.
+    if fixture:
+        return html.fromstring((fixture / filename).read_text(encoding="utf-8"), base_url=url)
+    return load_html(url)
+
+
+def overview_candidates(doc, cid):
+    out = []
+    for a in doc.xpath("//main//a[@href]"):
+        url = park_path(a.get("href"), doc.base_url or BASE, cid)
+        if url and len(urlsplit(url).path.strip("/").split("/")) == 2 and url not in out:
+            out.append(url)
+    return out
+
+
+def park_detail_links(doc, cid):
+    out = {}
+    names = set()
+    for a in doc.xpath("//main//a[@href]"):
+        url = park_path(a.get("href"), doc.base_url or BASE, cid)
+        name = text(a)
+        if not url or len(urlsplit(url).path.strip("/").split("/")) != 3:
+            continue
+        if not name or len(name) > 180:
+            continue
+        key = slug(url)
+        if key in out or name_key(name) in names:
+            continue
+        out[key] = {"id": "park-"+cid+"-"+key, "country": cid, "name": name, "url": url,
+                    "type": "Schutzgebiet"}
+        names.add(name_key(name))
+    if len(out) > PARK_MAX_PER_COUNTRY:
+        raise ValueError("unexpected number of park links")
+    return list(out.values())
+
+
+def park_map(doc):
+    for frame in doc.xpath("//main//iframe[@src]"):
+        try:
+            src = https_url(frame.get("src"), doc.base_url or BASE)
+            p = urlsplit(src)
+            if p.hostname in {"www.google.com", "maps.google.com", "google.com"} and p.path.startswith("/maps/") and "embed" in p.path:
+                return src
+        except ValueError:
+            continue
+    return None
+
+
+def park_kind(title):
+    key = name_key(title)
+    if re.search(r"naturpark|nature park|parque natural|parc natural|parc naturel", key):
+        return "Naturpark"
+    if re.search(r"naturreservat|nature reserve|wildlife reserve|wildtierschutzgebiet|reserva |réserve |reserve forest", key):
+        return "Naturreservat"
+    if re.search(r"nationalpark|national park|parque nacional|parc national", key):
+        return "Nationalpark"
+    return "Schutzgebiet"
+
+
+def parse_park_detail(doc, card):
+    headings = doc.xpath("//main//h1 | //main//h2")
+    if not headings:
+        raise ValueError("missing detail heading")
+    title = text(headings[0])
+    if len(title) > 220 or not title or "entdecke " in name_key(title):
+        raise ValueError("unexpected park heading")
+    # Do not mistake another country overview for a park after a broken redirect.
+    if not park_path(doc.base_url, BASE, card["country"]) or len(urlsplit(doc.base_url).path.strip("/").split("/")) != 3:
+        raise ValueError("detail redirected outside the corresponding country")
+    paragraphs = []
+    for para in doc.xpath("//main//p"):
+        value = text(para)
+        if len(value) < 80 or name_key(value).startswith(("unsere hotelempfehlungen", "hotelempfehlungen", "mehr informationen", "weitere informationen")):
+            continue
+        paragraphs.append(value)
+    description = "\n\n".join(paragraphs)
+    if not description:
+        raise ValueError("no original park description")
+    if len(description) > 30000:
+        raise ValueError("unexpectedly long park description")
+    data = {**card, "name": title, "type": park_kind(title), "description": description,
+            "url": park_path(doc.base_url, BASE, card["country"])}
+    # Use only the image present on the original presentation. A country banner is
+    # never passed off as a park photograph.
+    for img in doc.xpath("//main//img[@src]"):
+        try:
+            photo = https_url(img.get("src"), doc.base_url)
+            if urlsplit(photo).hostname.endswith(".jwwb.nl"):
+                data["photo"] = photo
+                break
+        except ValueError:
+            pass
+    recommendations = []
+    for a in doc.xpath("//main//a[@href]"):
+        try:
+            url = accommodation_url(a.get("href"), card["country"], doc.base_url)
+            name = text(a)
+            if name and url not in [h["url"] for h in recommendations]:
+                recommendations.append({"name": name, "url": url})
+        except ValueError:
+            continue
+    data["recommendations"] = recommendations
+    return data
+
+
+def sync_park_detail(card, old, fixture):
+    try:
+        filename = "detail-" + slug(card["url"]) + ".html"
+        # Offline fixture aliases are derived from the inspected original URLs.
+        if fixture and not (fixture / filename).exists():
+            filename = {"carara-costa-rica": "detail-carara.html",
+                        "naturpark-montesinho": "detail-montesinho.html"}.get(slug(card["url"]), filename)
+        doc = park_fetch(card["url"], fixture, filename)
+        detail = parse_park_detail(doc, card)
+        return {**old, **detail}, True
+    except Exception:
+        # The country overview is a verified source even when its detail page is
+        # temporarily unavailable. Preserve the last verified text and photograph.
+        return {**card, **old, "id": card["id"], "country": card["country"]}, False
+
+
+def sync_nature(countries, previous, previous_sources, fixture=None):
+    grouped = defaultdict(list)
+    for p in previous:
+        if not ID_RE.fullmatch(p["id"]) or p["country"] not in {c["id"] for c in countries}:
+            raise ValueError("invalid existing park ID")
+        grouped[p["country"]].append(p)
+    if len({p["id"] for p in previous}) != len(previous):
+        raise ValueError("duplicate existing park IDs")
+    try:
+        central = park_fetch(PARK_INDEX, fixture, "parks-index.html")
+    except Exception as exc:
+        print("WARNING: central park overview unavailable:", exc)
+        central = None
+
+    def discover(country):
+        cid = country["id"]
+        sources, direct = [], []
+        if country.get("discover"):
+            try:
+                doc = park_fetch(country["discover"], fixture, "discover-"+cid+".html")
+                sources = overview_candidates(doc, cid)
+                direct = park_detail_links(doc, cid)
+            except Exception as exc:
+                print(f"INFO: {cid}: Entdecke source not available: {exc}")
+        # The central index is a fallback only; a verified Entdecke link wins.
+        if central is not None:
+            sources += [url for url in overview_candidates(central, cid) if url not in sources]
+        prior = previous_sources.get(cid, {}).get("url")
+        if prior and park_path(prior, BASE, cid) and prior not in sources:
+            sources.append(prior)
+        for url in sources:
+            try:
+                doc = park_fetch(url, fixture, "parks-"+cid+".html")
+                heading = doc.xpath("//main//h1 | //main//h2")
+                if not heading or name_key(country["name"].split(" (")[0]) not in name_key(text(heading[0])):
+                    raise ValueError("wrong country heading")
+                actual = park_path(doc.base_url, BASE, cid)
+                if not actual or len(urlsplit(actual).path.strip("/").split("/")) != 2:
+                    raise ValueError("wrong country overview URL")
+                cards = park_detail_links(doc, cid)
+                by_slug = {slug(card["url"]): card for card in direct + cards}
+                if not by_slug and grouped[cid]:
+                    raise ValueError("no detail links; retaining previous entries")
+                if grouped[cid] and len(by_slug) < max(1, (len(grouped[cid])*6+9)//10):
+                    raise ValueError("substantially fewer links; retaining previous entries")
+                info = {"url": actual}
+                if park_map(doc):
+                    info["map"] = park_map(doc)
+                return cid, list(by_slug.values()), info, True
+            except Exception as exc:
+                print(f"WARNING: {cid}: nature overview unavailable or malformed: {exc}")
+        if direct:
+            return cid, direct, previous_sources.get(cid, {}), True
+        return cid, [], previous_sources.get(cid, {}), False
+
+    with ThreadPoolExecutor(max_workers=3) as ex:
+        discovered = list(ex.map(discover, countries))
+    jobs = []
+    result_by_country = {}
+    sources = dict(previous_sources)
+    for cid, cards, info, success in discovered:
+        if info:
+            sources[cid] = info
+        old = grouped[cid]
+        if not success:
+            result_by_country[cid] = list(old)
+            print(f"PARKS {cid}: no verified overview; retained {len(old)}")
+            continue
+        old_by_slug = {slug(p["url"]): p for p in old}
+        old_by_name = {name_key(p["name"]): p for p in old}
+        seen = set()
+        result_by_country[cid] = []
+        for card in cards:
+            prior = old_by_slug.get(slug(card["url"])) or old_by_name.get(name_key(card["name"])) or {}
+            if prior:
+                card["id"] = prior["id"]
+            if card["id"] in seen:
+                continue
+            seen.add(card["id"])
+            jobs.append((cid, card, prior))
+        # Preserve existing parks when an overview is temporarily incomplete.
+        result_by_country[cid].extend(p for p in old if p["id"] not in seen)
+        print(f"PARKS {cid}: {len(cards)} linked nature areas; {len(old)-len(seen & {p['id'] for p in old})} old records retained")
+    def fetch_job(job):
+        cid, card, prior = job
+        data, ok = sync_park_detail(card, prior, fixture)
+        return cid, data, ok
+    # Low concurrency, no external sites, bounded by the number of linked park pages.
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        details = list(ex.map(fetch_job, jobs))
+    count_ok = 0
+    for cid, data, ok in details:
+        result_by_country[cid].append(data)
+        count_ok += int(ok)
+    merged = [p for c in countries for p in sorted(result_by_country.get(c["id"], []), key=lambda p: name_key(p["name"]))]
+    old_ids = {p["id"] for p in previous}
+    new_ids = {p["id"] for p in merged}
+    if len(new_ids) != len(merged) or not old_ids <= new_ids:
+        raise ValueError("duplicate/lost park IDs; refusing to overwrite")
+    print(f"PARKS RESULT: {len(merged)} nature areas in {len({p['country'] for p in merged})} destinations; {count_ok}/{len(jobs)} detail pages updated; {len(new_ids-old_ids)} new; {len(merged)-sum(bool(p.get('description')) for p in merged)} without description")
+    return merged, sources
+
+
 def sync(repo, fixture=None, dry_run=False):
     app = repo / "app.js"
     sw = repo / "sw.js"
@@ -297,10 +550,18 @@ def sync(repo, fixture=None, dry_run=False):
     except Exception as exc:
         print("WARNING: catalogue page unavailable, retaining previous links:", exc)
         new_countries = countries
-    content_changed = merged != old or new_countries != countries
+    previous_parks = read_const(src, "parks")
+    previous_park_sources = read_const(src, "parkSources")
+    try:
+        new_parks, new_park_sources = sync_nature(countries, previous_parks, previous_park_sources, fixture)
+    except Exception as exc:
+        print("WARNING: nature sync failed; previous parks retained:", exc)
+        new_parks, new_park_sources = previous_parks, previous_park_sources
+    content_changed = merged != old or new_countries != countries or new_parks != previous_parks or new_park_sources != previous_park_sources
     print(f"RESULT: {len(merged)} entries; {additions} new, {changes} edited; {successful}/{len(ids)} source pages valid; catalogues changed: {new_countries != countries}")
     if content_changed and not dry_run:
         updated = replace_const(replace_const(src, "hotels", merged), "countries", new_countries)
+        updated = replace_const(replace_const(updated, "parks", new_parks), "parkSources", new_park_sources)
         today = datetime.now(ZoneInfo("Europe/Zurich")).strftime("%d.%m.%Y")
         updated = re.sub(r"Stand \d{2}\.\d{2}\.\d{4}", "Stand " + today, updated, count=1)
         cache_id = hashlib.sha256(updated.encode("utf-8")).hexdigest()[:12]
