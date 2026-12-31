@@ -49,6 +49,9 @@
 .cp-entry{display:flex;align-items:center;text-align:left;gap:15px;width:100%;padding:18px 20px;margin:18px 0 22px;background:#fff;border:1px solid #bfceb7;border-radius:16px;box-shadow:0 4px 16px #1b3b2a09;min-height:74px;color:var(--ink)}.cp-entry strong{font-size:18px;display:block;color:var(--forest)}.cp-entry small{display:block;font-weight:400;color:var(--muted);font-size:14px;line-height:1.4;margin-top:4px}.cp-entry-icon{display:grid;place-items:center;flex:0 0 46px;height:46px;border-radius:50%;background:#e9efdf;font-size:25px}.cp-arrow{margin-left:auto;color:var(--green);font-size:30px}.cp-entry:hover{background:#f8faf5;border-color:var(--green)}.cp-overview{display:flex;align-items:center;justify-content:space-between;background:#123e31;color:#fff;padding:23px;border-radius:17px;gap:18px;margin-bottom:18px}.cp-overview h2{margin:5px 0;color:#fff;font-size:27px}.cp-overview p{margin:0;color:#dfebdd}.cp-kicker{font-size:13px;color:#c1d5bf}.cp-tent{display:grid;place-items:center;background:#315647;border-radius:50%;width:76px;height:76px;flex:0 0 76px;color:#e8d0a0}.cp-filter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px}.cp-filter-grid select,.cp-filter input{width:100%;min-width:0}.cp-filter label{font-size:14px;font-weight:650}.cp-note{font-size:13px;line-height:1.5;margin:10px 0}.cp-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}.cp-heading h2{margin:0 0 4px}.cp-heading p{margin:0}.cp-map iframe{display:block;width:100%;height:390px;border:0;border-radius:12px;margin:16px 0}.cp-map-selected{background:#edf2e8;border-radius:9px;padding:12px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:14px}.cp-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.cp-actions button,.cp-actions a{min-height:44px;flex:1}.cp-tags{display:flex;flex-wrap:wrap;gap:4px;margin:7px 0}.cp-tags span{background:#edf2e7;color:#315746;font-size:11px;font-weight:600;border-radius:12px;padding:4px 8px}.cp-count{margin:10px 0}.cp-more{margin:18px 0}.cp-empty{text-align:center;padding:25px}.cp-card .content h3{overflow-wrap:anywhere}.cp-map .muted{font-size:13px}.cp-filter .field{min-width:0}@media(max-width:620px){.cp-filter-grid{grid-template-columns:1fr}.cp-entry{padding:15px}.cp-overview{padding:17px}.cp-overview h2{font-size:23px}.cp-tent{width:56px;height:56px;flex-basis:56px}.cp-map iframe{height:310px}}
 
 </style>
+<style id="rr-sale-styles">
+.rr-offer-notice{border:1px solid #b8c7a9;background:#eef2e8;border-radius:15px;padding:16px 18px;margin:16px 0;color:var(--forest)}.rr-offer-notice p{margin:6px 0 0;font-size:14px;line-height:1.5}.rr-offer-compare{align-items:start;gap:16px}.rr-plan{min-width:0;overflow-wrap:anywhere}.rr-plan .price{white-space:nowrap;font-size:clamp(25px,4.5vw,36px);line-height:1.15}.rr-price-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}.rr-price-controls select{max-width:100px;min-height:40px}.rr-plan ul{padding-left:20px}.rr-plan li{margin:8px 0;line-height:1.4}.rr-offer-actions{display:flex;flex-wrap:wrap;gap:10px}.rr-offer-actions button{flex:1 1 190px}.rr-sale-status:empty,#rr-sale-msg:empty{display:none}.rr-sale-status,#rr-sale-msg{font-size:14px;color:var(--forest);margin:10px 0;line-height:1.5}@media(max-width:600px){.rr-offer-compare{grid-template-columns:1fr}.rr-offer-actions button{flex-basis:100%}.rr-plan .price{font-size:31px}}
+</style>
 </head><body>
 <header><button class="brand" data-nav="home" aria-label="Startseite"><img class="brand-icon" src="./icon-192.png" alt="" width="42" height="42"><span>Regenwaldreisen<small>REISE-APP</small></span></button><button id="planMode" class="mode" data-nav="plus">Basic</button></header>
 <div id="offline" hidden>Offline – gespeicherte Inhalte sind verfügbar.</div>
@@ -739,5 +742,114 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
 render();
 })();
 
+</script>
+<!-- rr-sale-config: injected only by the local staging server -->
+<script id="rr-sale-module">
+/* Regenwaldreisen pricing, offline backup and staged licence UI. No payment integration. */
+(function(){
+'use strict';
+const STAGE = (()=>{try{const n=document.getElementById('rr-sale-config');const c=n?JSON.parse(n.textContent):null;return c?.mode==='staging'&&c.publicKey?.kty==='EC'&&c.publicKey?.crv==='P-256'?c:null}catch{return null}})();
+const LICENSE_KEY='rr:license:stage-v1';
+const PRICES={CHF:'19.90',EUR:'19.90'};
+const $s=id=>document.getElementById(id), E=s=>esc(String(s??''));
+const featuresBasic=['Alle Reiseziele · Unterkünfte · Campingplätze · Nationalparks','Reisekataloge, Übersichtskarten und Direktbuchungslinks','Reisechecklisten für alle Reiseziele','Währungsrechner, GPS-Standort, Reisewetter und Länderinformationen'];
+const featuresPlus=['Alle Basic-Funktionen','Favoriten für Unterkünfte, Campingplätze und Naturgebiete','Reiseplaner mit Datum, Übernachtungen, eigener Karte und PDF-Export','Intelligenter Reiseassistent: Interessen und Dauer wählen','Reisetagebuch mit Fotos und PDF-Reisebuch','Meine Reise live: Tagesprogramm, Umgebung und erweitertes Offline-Reisepaket','Reisekasse: Budget, Ausgaben, Belegfotos und PDF-Abrechnung','Verschlüsselter Reisetresor mit Offline-Dokumenten'];
+let currency='CHF', licenceMessage='', currentClaim=null, busy=false;
+const list=a=>'<ul>'+a.map(s=>'<li>'+E(s)+'</li>').join('')+'</ul>';
+function offer(){
+ const trial=!STAGE;
+ return head('Basic & Plus','Entdecken. Planen. Erleben. Erinnern.')+
+ '<section class="rr-offer-notice"><strong>'+(trial?'Kostenlose öffentliche Testversion':'Geschützter Testbetrieb')+'</strong><p>Der Verkaufsstart erfolgt erst nach Freigabe. Es werden keine Zahlungen, Kartendaten oder kostenpflichtigen Bestellungen angenommen.</p></section>'+
+ '<div class="compare rr-offer-compare"><section class="box rr-plan"><h2>Basic</h2><div class="price">Gratis</div><p class="muted">Dauerhaft kostenlos · ohne Konto</p>'+list(featuresBasic)+'<button class="outline full" data-enable="false">'+(!plus?'Aktiv · Basic':'Zu Basic wechseln')+'</button></section>'+
+ '<section class="box premium rr-plan"><h2>Plus</h2><div class="rr-price-controls"><label for="rr-sale-currency">Währung</label><select id="rr-sale-currency"><option value="CHF" '+(currency==='CHF'?'selected':'')+'>CHF</option><option value="EUR" '+(currency==='EUR'?'selected':'')+'>EUR</option></select></div><div class="price">'+currency+' '+PRICES[currency]+'</div><p><strong>Einmalpreis bei Verkaufsstart · kein Abonnement</strong></p><p class="muted">Geplanter Endkundenpreis – heute noch kein Kauf möglich.</p>'+list(featuresPlus)+
+ (trial?'<button class="primary full" data-enable="true" data-destination="plus">'+(plus?'Aktiv · Plus-Test':'Plus kostenlos testen')+'</button>':'<button class="primary full" data-rr-sale="redeem">'+(currentClaim?'Testlizenz verwalten':'Testlizenz wiederherstellen')+'</button><p class="muted">Nur vom Betreiber ausgegebene Testlizenzen. Keine kostenpflichtigen Lizenzen verfügbar.</p>')+
+ '<p class="rr-sale-status" role="status">'+E(licenceMessage)+'</p></section></div>'+
+ '<section class="box rr-plan"><h2>Meine Daten sichern</h2><p>Exportiere deine persönlichen Reisedaten einschliesslich Fotos, Belegen und verschlüsselten Tresordokumenten in eine passwortgeschützte Datei. Import auf einem neuen, leeren Gerät – kein Cloud-Speicher und keine Übertragung an Regenwaldreisen.</p><div class="rr-offer-actions"><button class="outline" data-rr-sale="backup">Sicherung erstellen</button><button class="outline" data-rr-sale="restore">Sicherung wiederherstellen</button></div></section>'+
+ '<section class="box rr-plan"><h2>Datenschutz und Verfügbarkeit</h2><p>Reiseplan, Favoriten, Tagebuch, Ausgaben und Tresor werden auf deinem Gerät gespeichert. Externe Karten, Webseiten, Wetter- und Währungsdienste benötigen Internet und erhalten jeweils die für ihre Abfrage erforderlichen Daten. Die App speichert keine Zahlungsdaten. Der Tresor bleibt mit seinem eigenen Passwort verschlüsselt. Sichere deine Daten regelmässig; das Löschen von Browserdaten kann sie entfernen.</p><p>Reisevorschläge sind keine bestätigten Buchungen oder berechneten Strassenrouten. Prüfe Öffnungszeiten, Positionen und lokale Hinweise vor Ort.</p><a href="mailto:info@regenwaldreisen.ch">Kontakt zu Regenwaldreisen</a></section>';
+}
+const origRender=render, origHome=renderHome, origNav=renderNav;
+renderPlus=offer;
+renderHome=function(){return origHome()+'<section class="box rr-plan"><h2>Basic & Plus</h2><p>Entdecke die kostenlose Reise-App oder teste den persönlichen Reisebegleiter. Der Plus-Verkauf ist noch nicht geöffnet.</p><button class="outline full" data-nav="plus">Angebote vergleichen &amp; Daten sichern</button></section>'};
+renderNav=function(){origNav();if(STAGE&&plus){$('#planMode').textContent='Plus · Lizenztest';}};
+function stageButtons(root){if(!STAGE||!root?.querySelectorAll)return;for(const b of root.querySelectorAll('button[data-enable="true"],button[data-enablefav],button[data-enableadd],button[data-enableparkfav],button[data-enableparkadd]'))b.textContent='Testlizenz prüfen';}
+render=function(){origRender();stageButtons($('#app'))};
+const originalModal=modal;
+modal=function(html){originalModal(html);stageButtons($('#dialogContent'))};
+const to64=bytes=>{let s='';for(let i=0;i<bytes.length;i+=16384)s+=String.fromCharCode(...bytes.subarray(i,i+16384));return btoa(s)};
+const from64=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+const b64url=s=>from64(s.replace(/-/g,'+').replace(/_/g,'/'));
+const utf8=new TextEncoder(), utf8d=new TextDecoder('utf-8',{fatal:true});
+async function verifyLicence(token,config=STAGE,now=Date.now()){
+ if(!config||typeof token!=='string'||token.length>4096)return null;
+ try{const parts=token.split('.');if(parts.length!==2||!parts.every(x=>/^[A-Za-z0-9_-]+$/.test(x)))return null;
+ const key=await crypto.subtle.importKey('jwk',config.publicKey,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+ if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64url(parts[1]),utf8.encode(parts[0])))return null;
+ const claim=JSON.parse(utf8d.decode(b64url(parts[0]))), ts=Math.floor(now/1000);
+ if(claim.iss!=='regenwaldreisen-stage'||claim.aud!=='reise-app'||claim.kind!=='test'||!/^[-a-zA-Z0-9_]{16,100}$/.test(claim.sub)||!Number.isSafeInteger(claim.iat)||!Number.isSafeInteger(claim.exp)||claim.iat>ts+60||claim.exp<=ts||claim.exp<=claim.iat||claim.exp-claim.iat>31*86400)return null;
+ return claim;
+ }catch{return null}
+}
+async function useToken(token){
+ const claim=await verifyLicence(token);if(!claim)throw Error('Keine gültige Testlizenz. Bitte Wiederherstellungscode prüfen.');
+ try{localStorage.setItem(LICENSE_KEY,token)}catch{throw Error('Lizenz kann nicht lokal gespeichert werden.')}
+ currentClaim=claim;plus=true;save();close();licenceMessage='Gültige Testlizenz · kein Kauf.';go('plus');
+}
+async function restoreLicense(){
+ if(!STAGE||busy)return;const token=localStorage.getItem(LICENSE_KEY);
+ if(!token){licenceMessage='Bitte Wiederherstellungscode eingeben.';render();return}
+ try{if(navigator.onLine){const r=await fetch('/api/license/refresh',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(r.ok)return await useToken((await r.json()).token);if(r.status===403){localStorage.removeItem(LICENSE_KEY);throw Error('Lizenz muss neu wiederhergestellt werden.')}}await useToken(token)}catch(e){currentClaim=null;plus=false;save();licenceMessage=e.message;render()}
+}
+function redeemModal(){close();modal('<h2>Testlizenz wiederherstellen</h2><p>Gib den privaten Wiederherstellungscode ein. Nur dieser Code wird an den Test-Lizenzdienst gesendet. Keine Zahlungsdaten.</p><form id="rr-redeem-form"><div class="field"><label for="rr-recovery">Wiederherstellungscode</label><input id="rr-recovery" type="password" required maxlength="80" autocomplete="off"></div><button class="primary full" type="submit">Lizenz prüfen</button><p id="rr-sale-msg" role="status"></p></form>')}
+async function redeem(){if(!STAGE||busy)return;const input=$s('rr-recovery');if(!input)return;busy=true;const code=input.value.trim();input.value='';try{const r=await fetch('/api/license/redeem',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('Code ungültig oder Dienst vorübergehend nicht erreichbar.');await useToken((await r.json()).token)}catch(e){if($s('rr-sale-msg'))$s('rr-sale-msg').textContent=e.message}finally{busy=false}}
+// The demo is never a paid product. In staging the original demo unlock handlers
+// are blocked before their bubbling listeners run. Local demo flags are not licences.
+if(STAGE){plus=false;save();document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.enable==='true'||d.enablefav||d.enableadd||d.enableparkfav||d.enableparkadd){e.preventDefault();e.stopImmediatePropagation();if(!currentClaim||currentClaim.exp<=Date.now()/1000){close();redeemModal()}else{plus=true;save();close();go(d.destination||'plus')}}},true);restoreLicense().catch(()=>{});setInterval(()=>{if(currentClaim&&currentClaim.exp<=Date.now()/1000){currentClaim=null;plus=false;save();render()}},60000)}
+// Portable, encrypted local backup. No licence flags, location or ephemeral cache.
+const localKeys=['rr:favorites','rr:trip','rr:vault:checklist-v1','rr:live:contacts','rr:cash:selected'];
+const schemas=[{name:'regenwaldreisen-journal',stores:['entries']},{name:'regenwaldreisen-cash',stores:['budgets','expenses']},{name:'regenwaldreisen-vault-v1',stores:['encrypted']}];
+const limit=128*1024*1024, magic=utf8.encode('RRBK1'), iterations=600000;
+const forbidden=new Set(['__proto__','constructor','prototype','__rrBinary']);
+async function encode(v,depth=0){if(depth>30)throw Error('Sicherung enthält zu tief verschachtelte Daten.');
+ if(v instanceof Blob)return {__rrBinary:'blob',type:v.type,bytes:to64(new Uint8Array(await v.arrayBuffer()))};
+ if(v instanceof ArrayBuffer)return {__rrBinary:'buffer',bytes:to64(new Uint8Array(v))};
+ if(ArrayBuffer.isView(v))return {__rrBinary:'view',bytes:to64(new Uint8Array(v.buffer,v.byteOffset,v.byteLength))};
+ if(Array.isArray(v))return Promise.all(v.map(x=>encode(x,depth+1)));
+ if(v&&typeof v==='object'){const o=Object.create(null);for(const [k,x] of Object.entries(v))if(!forbidden.has(k)&&x!==undefined)o[k]=await encode(x,depth+1);return o}
+ if(v===null||typeof v==='string'||typeof v==='boolean'||typeof v==='number'&&Number.isFinite(v))return v;throw Error('Nicht unterstütztes Datenformat.');
+}
+function decode(v,depth=0){if(depth>30)throw Error('Ungültiges Sicherungsformat.');
+ if(Array.isArray(v))return v.map(x=>decode(x,depth+1));
+ if(v&&typeof v==='object'){if(Object.hasOwn(v,'__rrBinary')){if(!['blob','buffer','view'].includes(v.__rrBinary)||typeof v.bytes!=='string'||v.bytes.length>limit*1.4)throw Error('Ungültige Datei in Sicherung.');const b=from64(v.bytes);if(v.__rrBinary==='blob')return new Blob([b],{type:typeof v.type==='string'?v.type:''});return v.__rrBinary==='buffer'?b.buffer:b;}
+ const o={};for(const [k,x] of Object.entries(v)){if(forbidden.has(k))throw Error('Ungültiger Feldname.');o[k]=decode(x,depth+1)}return o}
+ if(v===null||['string','boolean','number'].includes(typeof v))return v;throw Error('Ungültige Daten.');
+}
+async function derive(password,salt){if(password.length<12||password.length>512)throw Error('Bitte ein Sicherungspasswort mit mindestens 12 Zeichen verwenden.');const material=await crypto.subtle.importKey('raw',utf8.encode(password),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(payload,pw){const data=utf8.encode(JSON.stringify(await encode(payload)));if(data.length>limit)throw Error('Diese Sicherung ist zu gross (maximal 128 MB vor Verschlüsselung). Exportiere benötigte PDFs und Dokumente einzeln.');const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const key=await derive(pw,salt),cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:magic},key,data);return new Blob([magic,salt,iv,cipher],{type:'application/octet-stream'})}
+async function unseal(file,pw){if(file.size>limit+49||file.size<49)throw Error('Ungültige Sicherungsgrösse.');const a=new Uint8Array(await file.arrayBuffer());if(!magic.every((b,i)=>a[i]===b))throw Error('Keine Regenwaldreisen-Sicherungsdatei.');try{const key=await derive(pw,a.slice(5,21)),plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:a.slice(21,33),additionalData:magic},key,a.slice(33));return decode(JSON.parse(utf8d.decode(plain)))}catch{throw Error('Sicherung kann nicht entschlüsselt werden. Passwort oder Datei prüfen.');}}
+function getLocal(){const data={};for(const k of localKeys){const raw=localStorage.getItem(k);if(raw!==null)data[k]=JSON.parse(raw)}return data}
+function open(schema){return new Promise((res,rej)=>{const req=indexedDB.open(schema.name,1);req.onupgradeneeded=()=>{for(const s of schema.stores)if(!req.result.objectStoreNames.contains(s))req.result.createObjectStore(s,{keyPath:'id'})};req.onsuccess=()=>res(req.result);req.onerror=()=>rej(Error('Gerätespeicher nicht verfügbar.'));req.onblocked=()=>rej(Error('Bitte andere App-Fenster schliessen.'))})}
+async function readDB(schema){const db=await open(schema);try{return await new Promise((res,rej)=>{const tx=db.transaction(schema.stores,'readonly'),data={};for(const s of schema.stores){const r=tx.objectStore(s).getAll();r.onsuccess=()=>data[s]=r.result}tx.oncomplete=()=>res(data);tx.onabort=tx.onerror=()=>rej(Error('Gerätespeicher konnte nicht gelesen werden.'))})}finally{db.close()}}
+async function writeDB(schema,data){const db=await open(schema);try{await new Promise((res,rej)=>{const tx=db.transaction(schema.stores,'readwrite');for(const s of schema.stores){const store=tx.objectStore(s);for(const row of data[s])store.add(row)}tx.oncomplete=res;tx.onabort=tx.onerror=()=>rej(Error('Sicherung konnte nicht vollständig wiederhergestellt werden.'))})}finally{db.close()}}
+async function snapshot(){const stores={};for(const s of schemas)stores[s.name]=await readDB(s);return {format:'regenwaldreisen-backup',version:1,created:new Date().toISOString(),local:getLocal(),stores}}
+function validBackup(p){if(!p||p.format!=='regenwaldreisen-backup'||p.version!==1||!p.local||!p.stores||Array.isArray(p.local)||Array.isArray(p.stores))throw Error('Nicht unterstützte Sicherungsversion.');
+ for(const k of Object.keys(p.local))if(!localKeys.includes(k))throw Error('Ungültige Sicherungseinstellung.');
+ for(const [k,v] of Object.entries(p.local)){
+ if(k==='rr:favorites'&&(!Array.isArray(v)||v.some(x=>typeof x!=='string')))throw Error('Ungültige Favoriten.');
+ if(k==='rr:trip'&&(!v||typeof v.title!=='string'||!Array.isArray(v.stops)||!Array.isArray(v.checks)||typeof v.date!=='string'||typeof v.notes!=='string'||v.stops.some(s=>!s||typeof s.name!=='string'||!Number.isFinite(Number(s.nights)))))throw Error('Ungültiger Reiseplan.');
+ if(k==='rr:vault:checklist-v1'&&(!v||Array.isArray(v)||typeof v!=='object'||Object.values(v).some(a=>!Array.isArray(a)||a.some(x=>typeof x!=='string'))))throw Error('Ungültige Checkliste.');
+ if(['rr:live:contacts','rr:cash:selected'].includes(k)&&typeof v!=='string')throw Error('Ungültige Einstellung.');}
+ if(Object.keys(p.stores).length!==schemas.length)throw Error('Unvollständige Sicherung.');
+ for(const s of schemas){const data=p.stores[s.name];if(!data||Object.keys(data).length!==s.stores.length)throw Error('Unvollständige Sicherung.');for(const name of s.stores){const rows=data[name];if(!Array.isArray(rows)||rows.length>50000||rows.some(r=>!r||typeof r.id!=='string'||!r.id||r.id.length>256)||new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('Ungültige Einträge in Sicherung.');}}
+ return p;
+}
+function hasPersonal(local){const t=local['rr:trip'];return !!(local['rr:favorites']?.length||t&&(t.stops?.length||t.checks?.length||t.date||t.notes||t.title!=='Meine Naturreise')||Object.values(local['rr:vault:checklist-v1']||{}).some(a=>a?.length)||local['rr:live:contacts']||local['rr:cash:selected']);}
+async function restoreData(p){validBackup(p);const current=await snapshot();if(hasPersonal(current.local)||Object.values(current.stores).some(d=>Object.values(d).some(a=>a.length)))throw Error('Wiederherstellung nur auf einem leeren Gerät möglich. Bestehende Daten werden nicht überschrieben.');for(const s of schemas)await writeDB(s,p.stores[s.name]);for(const [k,v] of Object.entries(p.local))localStorage.setItem(k,JSON.stringify(v));}
+function backupModal(restore){close();modal('<h2>'+ (restore?'Sicherung wiederherstellen':'Verschlüsselte Sicherung erstellen')+'</h2><p>'+ (restore?'Nur auf einem leeren Gerät bzw. Browserprofil wiederherstellen. Schliess zuvor alle anderen App-Fenster. Keine Daten werden absichtlich überschrieben. Für den Tresor brauchst du weiterhin dessen ursprüngliches Passwort.':'Die Sicherung enthält sensible persönliche Reisedaten. Sie bleibt auf deinem Gerät und wird mit einem eigenen Passwort verschlüsselt. Schliess andere App-Fenster und bewahre Datei und Passwort getrennt auf. Max. 128 MB vor Verschlüsselung.')+'</p><form id="rr-backup-form" data-restore="'+restore+'">'+ (restore?'<div class="field"><label for="rr-backup-file">Sicherungsdatei</label><input id="rr-backup-file" type="file" accept=".rrbackup" required></div>':'')+'<div class="field"><label for="rr-backup-pw">Sicherungspasswort (mind. 12 Zeichen)</label><input id="rr-backup-pw" type="password" required minlength="12" maxlength="512" autocomplete="new-password"></div>'+(!restore?'<div class="field"><label for="rr-backup-repeat">Passwort wiederholen</label><input id="rr-backup-repeat" type="password" required minlength="12" maxlength="512" autocomplete="new-password"></div>':'')+'<button class="primary full" id="rr-backup-submit" type="submit">'+(restore?'Datei entschlüsseln und wiederherstellen':'Sicherung herunterladen')+'</button><p id="rr-sale-msg" role="status"></p></form>')}
+async function backupSubmit(form){if(busy)return;const restore=form.dataset.restore==='true',input=$s('rr-backup-pw'),repeat=$s('rr-backup-repeat'),pw=input?.value||'',msg=$s('rr-sale-msg'),btn=$s('rr-backup-submit');if(!restore&&pw!==repeat?.value){msg.textContent='Passwörter stimmen nicht überein.';return}input.value='';if(repeat)repeat.value='';busy=true;btn.disabled=true;msg.textContent='Wird lokal verarbeitet …';try{if(restore){const file=$s('rr-backup-file')?.files?.[0];if(!file)throw Error('Bitte Sicherungsdatei wählen.');await restoreData(await unseal(file,pw));msg.textContent='Daten wiederhergestellt. App wird neu geladen.';setTimeout(()=>location.reload(),1000);}else{const blob=await seal(await snapshot(),pw),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Regenwaldreisen-'+new Date().toISOString().slice(0,10)+'.rrbackup';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);msg.textContent='Sicherung erstellt. Bitte überprüfe den Download.'}}catch(e){msg.textContent=e.message+ (restore?' Bei einem Speicherfehler können einzelne Einträge bereits importiert sein; bestehende Einträge werden nicht überschrieben.':'')}finally{busy=false;btn.disabled=false}}
+document.addEventListener('change',e=>{if(e.target.id==='rr-sale-currency'&&Object.hasOwn(PRICES,e.target.value)){currency=e.target.value;render()}});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const action=b.dataset.rrSale;if(action==='backup'||action==='restore')backupModal(action==='restore');if(action==='redeem'&&STAGE){if(currentClaim&&currentClaim.exp>Date.now()/1000){plus=true;save();licenceMessage='Gültige Testlizenz · kein Kauf.';render()}else redeemModal()}});
+document.addEventListener('submit',e=>{if(e.target.id==='rr-backup-form'){e.preventDefault();backupSubmit(e.target)}if(e.target.id==='rr-redeem-form'){e.preventDefault();redeem()}});
+render();
+})();
 </script>
 </body></html>
