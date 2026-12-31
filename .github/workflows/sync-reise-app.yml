@@ -1,0 +1,92 @@
+name: Regenwaldreisen App aktualisieren
+
+on:
+  schedule:
+    - cron: '5 6 * * *'
+      timezone: Europe/Zurich
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app.js'
+      - 'sw.js'
+      - 'index.html'
+      - 'style.css'
+      - 'manifest.webmanifest'
+      - '*.webp'
+      - '*.png'
+
+concurrency:
+  group: regenwaldreisen-pages
+  cancel-in-progress: false
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      pages: read
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v6
+        with:
+          ref: main
+      - name: Python einrichten
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: HTML-Parser installieren
+        run: python -m pip install lxml==6.0.2
+      - name: Öffentliche Regenwaldreisen-Seiten synchronisieren
+        run: |
+          set -o pipefail
+          python sync_reise_app.py | tee sync-log.txt
+          {
+            echo '### Ergebnis des Datenabgleichs'
+            echo '```'
+            cat sync-log.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: App-Dateien prüfen
+        run: |
+          node --check app.js
+          node --check sw.js
+          git diff --check -- app.js sw.js
+      - name: Datenänderungen speichern
+        run: |
+          if ! git diff --quiet -- app.js sw.js; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add app.js sw.js
+            git commit -m 'Regenwaldreisen: automatischer Datenabgleich'
+            git push origin HEAD:main
+          else
+            echo 'Keine Datenänderungen.'
+          fi
+      - name: GitHub Pages vorbereiten
+        uses: actions/configure-pages@v5
+      - name: Nur öffentliche App-Dateien bereitstellen
+        run: |
+          mkdir -p _site
+          cp index.html style.css app.js sw.js manifest.webmanifest ./*.png ./*.webp _site/
+          touch _site/.nojekyll
+      - name: GitHub-Pages-Artefakt hochladen
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+  deploy:
+    needs: sync
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Aktualisierte App veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4
