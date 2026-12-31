@@ -512,6 +512,302 @@ def sync_nature(countries, previous, previous_sources, fixture=None):
     return merged, sources
 
 
+# Camping: follow only the actual links in the owner's public camping planner.
+# The main 24-country hotel catalogue remains separate; campsite IDs are stable
+# and legacy Swiss campsite IDs are retained for existing routes and favourites.
+CAMP_INDEX = BASE + "/campingplaner"
+CAMP_META = {
+    "belgien": ("Belgien", "🇧🇪", "be", "EUR", [50.50,4.47]),
+    "deutschland": ("Deutschland", "🇩🇪", "de", "EUR", [51.16,10.45]),
+    "daenemark": ("Dänemark", "🇩🇰", "dk", "DKK", [56.25,9.5]),
+    "england": ("England", "🇬🇧", "gb", "GBP", [52.6,-1.5]),
+    "frankreich": ("Frankreich", "🇫🇷", "fr", "EUR", [46.6,2.5]),
+    "italien": ("Italien", "🇮🇹", "it", "EUR", [42.5,12.5]),
+    "kroatien": ("Kroatien", "🇭🇷", "hr", "EUR", [45.1,15.4]),
+    "luxemburg": ("Luxemburg", "🇱🇺", "lu", "EUR", [49.82,6.12]),
+    "marokko": ("Marokko", "🇲🇦", "ma", "MAD", [31.5,-6.5]),
+    "niederlande": ("Niederlande", "🇳🇱", "nl", "EUR", [52.2,5.3]),
+    "norwegen": ("Norwegen", "🇳🇴", "no", "NOK", [61.0,9.0]),
+    "oesterreich": ("Österreich", "🇦🇹", "at", "EUR", [47.5,14.2]),
+    "portugal": ("Portugal", "🇵🇹", "pt", "EUR", [39.6,-8.1]),
+    "schottland": ("Schottland", "🇬🇧", "gb", "GBP", [56.8,-4.1]),
+    "schweden": ("Schweden", "🇸🇪", "se", "SEK", [59.5,15.0]),
+    "schweiz": ("Schweiz", "🇨🇭", "ch", "CHF", [46.8,8.2]),
+    "slowenien": ("Slowenien", "🇸🇮", "si", "EUR", [46.1,14.9]),
+    "spanien": ("Spanien", "🇪🇸", "es", "EUR", [40.0,-3.7]),
+}
+CAMP_FEATURES = {
+    "strom": r"\bstrom(?:anschl[üu]ss\w*|anschluss|versorgung)?\b|\belectric hook.?up\b",
+    "sanitaer": r"\bsanit[äa]r\w*|\bduschen?\b|\btoiletten?\b",
+    "wlan": r"\bwlan\b|\bwi[ -]?fi\b",
+    "pool": r"\bschwimmbad\b|\bswimmingpool\b|\bpool\b",
+    "restaurant": r"\brestaurant\w*|\bbistro\b",
+    "spielplatz": r"\bspielpl[äa]tz\w*",
+    "strand": r"\bstrand\w*|\bbadestrand\w*|\bsandstr[äa]nde?\b",
+}
+CAMP_KINDS = {
+    "stellplatz": r"\bwohnmobilstellpl[äa]tz\w*|\bwohnmobil[ -]?stellplatz\b|\bnomady[ -]stellpl[äa]tz\w*|\bcamper[ -]stellplatz\b|\bwohnmobilplatz\b",
+    "bauernhof": r"\bbauernhofcamping\b|camping\s+(?:auf|am|beim)\s+(?:einem?\s+|dem\s+)?bauernhof\b|\bweingut\b|\bweinbauern?\b",
+    "glamping": r"\bglamping\b|\bsafarizelt\w*",
+    "zelt": r"\bzeltpl[äa]tz\w*|\bzeltwiese\b|\bf[üu]r\s+zelte\b|\bzelten\b",
+}
+def camp_term_matches(value, patterns):
+    value = name_key(value)
+    found = []
+    for key, pattern in patterns.items():
+        for match in re.finditer(pattern, value, flags=re.I):
+            before = value[max(0, match.start()-36):match.start()]
+            after = value[match.end():match.end()+32]
+            # Don't report a facility explicitly described as absent.
+            if re.search(r"\b(?:kein\w*|ohne|nicht|no)\s+(?:\w+\s+){0,3}$", before) or re.match(r"\s+(?:nicht vorhanden|fehlt|nicht verf[üu]gbar)", after):
+                continue
+            found.append(key)
+            break
+    return found
+
+def camp_own_url(value, base, mode, cid=None):
+    try:
+        u = https_url(value, base)
+        p = urlsplit(u)
+        if p.hostname not in SITE_HOSTS:
+            return None
+        parts = p.path.strip("/").split("/")
+        if not parts or not (parts[0] == "campingplaner" or parts[:2] == ["reiseplaner-und-camping", "camping"]):
+            return None
+        if mode == "overview":
+            tail = "campingplaetze-in-der-schweiz" if cid == "schweiz" else "campingplaetze-in-" + cid
+        else:
+            tail = "map-campingplaetze" if cid is None else "map-camping-" + cid
+        if parts[-1] != tail:
+            return None
+        return p._replace(query="", fragment="").geturl().rstrip("/")
+    except (ValueError, TypeError):
+        return None
+
+def camp_external(value, base):
+    try:
+        u = urljoin(base, value or "")
+        p = urlsplit(u)
+        if value and p.scheme in {"http","https"} and p.hostname and not p.username and not p.password and p.hostname not in SITE_HOSTS:
+            return u
+    except (ValueError, TypeError):
+        pass
+    return None
+
+def camp_fetch(url, fixture, name):
+    if fixture:
+        return html.fromstring((fixture / name).read_text(encoding="utf-8"), base_url=url)
+    return load_html(url)
+
+def camping_index(doc):
+    results = {}
+    global_map = {}
+    for a in doc.xpath("//main//a[@href]"):
+        label = name_key(text(a))
+        if label == "map campingplätze":
+            u = camp_own_url(a.get("href"), doc.base_url or CAMP_INDEX, "map")
+            if u:
+                global_map["mapUrl"] = u
+        elif label == "camping übersicht":
+            for cid, (name, flag, code, currency, center) in CAMP_META.items():
+                u = camp_own_url(a.get("href"), doc.base_url or CAMP_INDEX, "overview", cid)
+                if not u:
+                    continue
+                rows = a.xpath("ancestor::*[" + ROW + "][1]")
+                if not rows:
+                    continue
+                row = rows[0]
+                title = row.xpath(".//p[1]")
+                if not title or name_key(text(title[0])) != name_key(name):
+                    print(f"WARNING: CAMP {cid}: source country title mismatch, link ignored")
+                    continue
+                item = dict(id=cid, name=name, flag=flag, code=code, currency=currency, center=center, url=u, subtitle="Camping & Natur")
+                images = row.xpath(".//img[@src]")
+                if images:
+                    try:
+                        item["photo"] = https_url(images[0].get("src"), doc.base_url or CAMP_INDEX)
+                    except ValueError:
+                        pass
+                for ma in row.xpath(".//a[@href]"):
+                    mu = camp_own_url(ma.get("href"), doc.base_url or CAMP_INDEX, "map", cid)
+                    if mu:
+                        item["mapUrl"] = mu
+                        break
+                if cid not in results:
+                    results[cid] = item
+                break
+    if not results:
+        raise ValueError("no recognised camping overview links")
+    return results, global_map
+
+def camp_cards(doc, country):
+    cid = country["id"]
+    results = []
+    seen_rows = set()
+    for row in doc.xpath("//main//*[" + ROW + "]"):
+        boxes = row.xpath(".//*[" + TEXT + "]")
+        imgs = row.xpath(".//img[@src]")
+        if len(boxes) != 1 or not imgs:
+            continue
+        # Skip nested wrapper rows; each campsite has one unique text block.
+        box = boxes[0]
+        nearest = box.xpath("ancestor::*[" + ROW + "][1]")
+        if nearest and nearest[0] is not row:
+            continue
+        ps = [text(p) for p in box.xpath(".//p") if text(p)]
+        if not ps or len(ps[0]) > 220:
+            continue
+        name = ps[0]
+        # The source consists of individual campsite rows, not navigation cards.
+        if name_key(name) in {"camping übersicht", "camping in " + name_key(country["name"]), name_key(country["name"])}:
+            continue
+        rowid = row.get("data-jw-element-id") or row.get("id", "").removeprefix("jw-element-")
+        if not re.fullmatch(r"\d{1,16}", rowid or ""):
+            rowid = ""
+        if rowid and rowid in seen_rows:
+            continue
+        seen_rows.add(rowid)
+        try:
+            photo = https_url(imgs[0].get("src"), doc.base_url or country["url"])
+        except ValueError:
+            continue
+        desc = " ".join(ps[1:])
+        loc = re.split(r"\s+[–—-]\s+", name, maxsplit=1)[0] if re.search(r"\s+[–—-]\s+", name) else ""
+        heads = row.xpath("preceding::h2[1]")
+        region = text(heads[0]) if heads else ""
+        if not region or name_key(region).startswith(("camping in ", "campingplätze in ", "campingplaner")):
+            region = loc or country["name"]
+        website = None
+        for a in row.xpath(".//a[@href]"):
+            if name_key(text(a)) in {"camping website", "campingplatz website", "campingplatz-website", "website", "direktbuchung", "booking", "buchen"}:
+                website = camp_external(a.get("href"), doc.base_url or country["url"])
+                if website:
+                    break
+        entry = dict(country=cid, name=name, region=region, type="Campingplatz",
+                     description=desc, sourceUrl=country["url"], url=website or country["url"],
+                     website=website or "", photo=photo, sourceRow=rowid,
+                     campKinds=camp_term_matches(name+" "+desc, CAMP_KINDS),
+                     features=camp_term_matches(desc, CAMP_FEATURES))
+        if loc:
+            entry["location"] = loc
+        results.append(entry)
+    return results
+
+def camp_merge(old, cards, cid):
+    by_id = {r["id"]:r for r in old}
+    names = defaultdict(list)
+    rowids = defaultdict(list)
+    for r in old:
+        names[name_key(r["name"])].append(r["id"])
+        if r.get("sourceRow"):
+            rowids[r["sourceRow"]].append(r["id"])
+    used = set()
+    out = []
+    names_seen = set()
+    for r in cards:
+        nk = name_key(r["name"])
+        if nk in names_seen:
+            print(f"WARNING: CAMP {cid}: repeated name skipped: {r['name']}")
+            continue
+        names_seen.add(nk)
+        matches = set(names[nk] + rowids.get(r.get("sourceRow",""),[]))
+        if len(matches) > 1:
+            print(f"WARNING: CAMP {cid}: ambiguous identity retained: {r['name']}")
+            continue
+        if matches:
+            hid = next(iter(matches))
+        else:
+            # Preserve the old Swiss ID format for first-time rows; other IDs
+            # are disjoint from hotel and park IDs.
+            hid = (cid+"-"+hashlib.sha256(r["name"].encode("utf-8")).hexdigest()[:14]
+                   if cid=="schweiz" else "camp-"+cid+"-"+(r["sourceRow"] or hashlib.sha256(nk.encode()).hexdigest()[:14]))
+        if hid in used or (hid in by_id and not matches) or not ID_RE.fullmatch(hid):
+            print(f"WARNING: CAMP {cid}: conflicting ID skipped: {hid}")
+            continue
+        old_row = by_id.get(hid,{})
+        out.append({**old_row,**r,"id":hid})
+        used.add(hid)
+    out.extend(r for r in old if r["id"] not in used)
+    return out
+
+def sync_camping(countries, old_hotels, previous, previous_countries, previous_map, fixture=None):
+    grouped = defaultdict(list)
+    used = set()
+    for r in previous:
+        grouped[r["country"]].append(r)
+        used.add(r["id"])
+    for r in old_hotels:
+        if r.get("type")=="Campingplatz" and r["country"]=="schweiz" and r["id"] not in used:
+            # Older campsite records remain usable even if a source is down.
+            grouped["schweiz"].append({**r,"website":r.get("url",""),"sourceUrl":next(c["url"] for c in countries if c["id"]=="schweiz"),"campKinds":camp_term_matches(r["name"]+" "+r.get("description",""),CAMP_KINDS),"features":camp_term_matches(r.get("description",""),CAMP_FEATURES)})
+    old_meta = {c["id"]:c for c in previous_countries}
+    try:
+        discovered, new_map = camping_index(camp_fetch(CAMP_INDEX, fixture, "camping-index.html"))
+    except Exception as exc:
+        print("WARNING: CAMP index unavailable; previous records retained:", exc)
+        return [r for rows in grouped.values() for r in rows], previous_countries, previous_map
+    all_meta = dict(old_meta)
+    map_summary = {**previous_map,**new_map}
+    def fetch_country(item):
+        cid = item["id"]
+        old = grouped[cid]
+        merged_meta = {**old_meta.get(cid,{}),**item}
+        try:
+            doc = camp_fetch(item["url"], fixture, "camping-"+cid+".html")
+            cards = camp_cards(doc, item)
+            if not cards or (old and len(cards)<max(1,(len(old)*7+9)//10)):
+                raise ValueError(f"only {len(cards)} valid rows for {len(old)} old records")
+            rows = camp_merge(old,cards,cid)
+            status = True
+        except Exception as exc:
+            print(f"WARNING: CAMP {cid}: source unavailable; retained {len(old)}: {exc}")
+            rows,status = old,False
+        if item.get("mapUrl"):
+            try:
+                md = camp_fetch(item["mapUrl"],fixture,"map-camping-"+cid+".html")
+                embed = park_map(md)
+                if embed:
+                    merged_meta["mapEmbed"] = embed
+                else:
+                    print(f"WARNING: CAMP {cid}: no verified map embed; original link retained")
+            except Exception as exc:
+                print(f"WARNING: CAMP {cid}: map link retained: {exc}")
+        return cid, rows, merged_meta, status
+    with ThreadPoolExecutor(max_workers=4) as ex:
+        results = list(ex.map(fetch_country,discovered.values()))
+    valid = 0
+    for cid,rows,meta,status in results:
+        grouped[cid]=rows
+        all_meta[cid]=meta
+        valid+=int(status)
+        print(f"CAMP {cid}: {len(rows)} entries, {sum(bool(r.get('website')) for r in rows)} external website links, source {'OK' if status else 'retained'}")
+    if new_map.get("mapUrl"):
+        try:
+            md=camp_fetch(new_map["mapUrl"],fixture,"map-camping-all.html")
+            embed=park_map(md)
+            if embed: map_summary["mapEmbed"]=embed
+        except Exception as exc:
+            print("WARNING: CAMP overview map link retained:",exc)
+    merged=[r for cid in sorted(grouped,key=lambda c: name_key(CAMP_META.get(c,(c,))[0])) for r in grouped[cid]]
+    ids={r["id"] for r in merged}
+    if len(ids)!=len(merged) or not used<=ids:
+        raise ValueError("duplicate/missing camping IDs")
+    meta=[all_meta[cid] for cid in sorted(all_meta,key=lambda c:name_key(all_meta[c]["name"]))]
+    print(f"CAMP RESULT: {len(merged)} campsites in {len({r['country'] for r in merged})} destinations; {valid}/{len(discovered)} overview pages valid; {sum(bool(r.get('website')) for r in merged)} linked websites; {sum(bool(c.get('mapEmbed')) for c in meta)} embedded country maps")
+    return merged,meta,map_summary
+
+def camp_const(source,name,default):
+    try: return read_const(source,name)
+    except ValueError: return default
+
+def camp_replace(source,name,value):
+    if re.search(r"^const "+re.escape(name)+r"=.*;$",source,re.M):
+        return replace_const(source,name,value)
+    line="const "+name+"="+json.dumps(value,ensure_ascii=False,separators=(",",":"))+";\n"
+    if source.startswith("'use strict';\n"): return "'use strict';\n"+line+source[len("'use strict';\n"):]
+    return line+source
+
+
 def sync(repo, fixture=None, dry_run=False):
     app = repo / "app.js"
     sw = repo / "sw.js"
@@ -557,11 +853,23 @@ def sync(repo, fixture=None, dry_run=False):
     except Exception as exc:
         print("WARNING: nature sync failed; previous parks retained:", exc)
         new_parks, new_park_sources = previous_parks, previous_park_sources
-    content_changed = merged != old or new_countries != countries or new_parks != previous_parks or new_park_sources != previous_park_sources
+    previous_camps=camp_const(src,"campings",[])
+    previous_camp_countries=camp_const(src,"campingCountries",[])
+    previous_camp_map=camp_const(src,"campingMap",{})
+    try:
+        new_camps,new_camp_countries,new_camp_map=sync_camping(countries,merged,previous_camps,previous_camp_countries,previous_camp_map,fixture)
+    except Exception as exc:
+        print("WARNING: camping sync failed; previous sites retained:",exc)
+        new_camps,new_camp_countries,new_camp_map=previous_camps,previous_camp_countries,previous_camp_map
+    image_old="const image=c=>'./'+c+'.webp';"
+    image_new="const image=c=>countries.find(x=>x.id===c&&x.campingOnly)?.photo||(countries.find(x=>x.id===c&&x.campingOnly)?'./icon-512.png':'./'+c+'.webp');"
+    content_changed = merged != old or new_countries != countries or new_parks != previous_parks or new_park_sources != previous_park_sources or new_camps!=previous_camps or new_camp_countries!=previous_camp_countries or new_camp_map!=previous_camp_map or image_old in src
     print(f"RESULT: {len(merged)} entries; {additions} new, {changes} edited; {successful}/{len(ids)} source pages valid; catalogues changed: {new_countries != countries}")
     if content_changed and not dry_run:
         updated = replace_const(replace_const(src, "hotels", merged), "countries", new_countries)
         updated = replace_const(replace_const(updated, "parks", new_parks), "parkSources", new_park_sources)
+        updated=camp_replace(camp_replace(camp_replace(updated,"campings",new_camps),"campingCountries",new_camp_countries),"campingMap",new_camp_map)
+        updated=updated.replace(image_old,image_new,1)
         today = datetime.now(ZoneInfo("Europe/Zurich")).strftime("%d.%m.%Y")
         updated = re.sub(r"Stand \d{2}\.\d{2}\.\d{4}", "Stand " + today, updated, count=1)
         cache_id = hashlib.sha256(updated.encode("utf-8")).hexdigest()[:12]
