@@ -278,7 +278,7 @@ def park_path(value, base, cid=None):
         # A link labelled "Spanien" currently points to Portugal in the global page.
         # Trust a matching country URL, never the link label alone.
         if cid and parts[1] not in {cid, cid+"-nationalparks-und-naturreservate",
-                                    cid+"-nationalparks", cid+"-naturreservate"}:
+                                    cid+"-nationalparks", cid+"-naturreservate", "nationalparks-in-"+cid+"-entdecken-regenwaldreisen"}:
             return None
         if len(parts) not in (2, 3) or any(not ID_RE.fullmatch(part) for part in parts):
             return None
