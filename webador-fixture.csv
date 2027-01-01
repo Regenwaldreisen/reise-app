@@ -1,0 +1,4 @@
+environment,orderId,revision,status,productKey,productTitle,currency,unitMinor,quantity,itemCount,paidMinor,customerEmail
+SYNTHETIC_TEST_ONLY,TEST-001,1,pending,RR-APP-PLUS,Regenwaldreisen Plus – App-Freischaltung,EUR,1990,1,1,0,traveller@example.invalid
+SYNTHETIC_TEST_ONLY,TEST-002,1,paid,RR-APP-PLUS,Regenwaldreisen Plus – App-Freischaltung,EUR,1990,1,1,1990,traveller@example.invalid
+SYNTHETIC_TEST_ONLY,TEST-003,1,paid,OTHER,Anderes Testprodukt,EUR,1990,1,1,1990,traveller@example.invalid
