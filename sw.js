@@ -1,4 +1,4 @@
-const CACHE='regenwaldreisen-final-sale-prep-20270101-5';
+const CACHE='regenwaldreisen-sync-da35d833c503';
 const STATIC=["./","./index.html","./style.css","./app.js","./manifest.webmanifest","./icon-192.png","./icon-512.png","./icon-maskable.png","./argentinien.webp","./bali.webp","./belize.webp","./bolivien.webp","./costa-rica.webp","./dominikanische-republik.webp","./ecuador.webp","./guatemala.webp","./honduras.webp","./italien.webp","./kenia.webp","./madagaskar.webp","./marokko.webp","./mexiko.webp","./namibia.webp","./nicaragua.webp","./panama.webp","./peru.webp","./portugal.webp","./schweiz.webp","./spanien.webp","./suedafrika.webp","./tansania.webp","./tuerkei.webp"];
 // Revalidate the app shell and daily dataset; retain the newest successful copy offline.
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(STATIC.map(p=>new Request(new URL(p,self.location.href),{cache:'reload'})))).then(()=>self.skipWaiting())));
