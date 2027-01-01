@@ -949,14 +949,37 @@ renderPlus=function(){
  .replace('Geplanter Endkundenpreis – heute noch kein Kauf möglich.','Einmalpreis geplant · keine Zahlungen aktiv.');
  return html+panel();
 };
+// Only known promotional copy is changed, and only in the protected mode.
+const accessHint=()=>entitled()?'Wähle «Plus verwenden», um diese Funktion zu nutzen.':'Diese Plus-Funktion benötigt einen gültigen Freischaltcode.';
+function protectedCopy(t){
+ if(typeof t!=='string')return t;
+ const hint=accessHint();
+ return t
+  .replace(/Teste Plus (?:vorerst )?kostenlos – ohne (?:Konto oder )?Zahlung\./g,hint)
+  .replace(/Teste diese Plus-Funktion kostenlos für alle (\d+) Reiseziele\./g,'Verfügbar für alle $1 Reiseziele. '+hint)
+  .replace(/Plus ist vorerst kostenlos testbar\./g,hint)
+  .replace(/Jetzt kostenlos und ohne Zahlung testen\./g,hint)
+  .replace(/(?:Teste Plus kostenlos\.|Teste die Reiseplanung kostenlos\.) .+? wird (?:direkt )?zu deiner (?:persönlichen )?Reise hinzugefügt\./g,hint+' Danach kannst du den Ort zu deiner Reise hinzufügen.');
+}
 function updateButtons(root){
  if(!protectedMode()||!root?.querySelectorAll)return;
  for(const b of root.querySelectorAll('button[data-enable="true"],button[data-enablefav],button[data-enableadd],button[data-enableparkfav],button[data-enableparkadd]'))b.textContent=entitled()?'Plus verwenden':'Plus mit Freischaltcode aktivieren';
+ // Gate copy is limited to known paywall paragraphs and the active dialog.
  for(const el of root.querySelectorAll('.premium p, .rv-card p, #dialogContent p')){
   if(el.children?.length)continue;
-  const t=el.textContent;
-  if(t&&/teste plus kostenlos|plus kostenlos testen|kostenlosen plus-test|plus-test kostenlos|plus gratis testen|plus unverbindlich testen/i.test(t))el.textContent=t.replace(/teste plus kostenlos|plus kostenlos testen|kostenlosen plus-test|plus-test kostenlos|plus gratis testen|plus unverbindlich testen/gi,'Plus mit Freischaltcode aktivieren');
+  const t=el.textContent,newText=protectedCopy(t);
+  if(newText!==t)el.textContent=newText;
  }
+}
+if(typeof renderHome==='function'){
+const preparationHome=renderHome;
+renderHome=function(){
+ const html=preparationHome();
+ if(!protectedMode())return html;
+ return html.replace('Kostenlose Testversion · ',(RR_PRODUCT_POLICY.productionEnabled?'Reise-App · ':'Geschützter Vorbereitungstest · '))
+  .replace('Entdecke die kostenlose Reise-App oder teste den persönlichen Reisebegleiter. Der Plus-Verkauf ist noch nicht geöffnet.',
+   RR_PRODUCT_POLICY.productionEnabled?'Alle Reiseziele sind mit Basic kostenlos verfügbar. Plus wird mit einem gültigen Kundencode freigeschaltet.':'Basic ist kostenlos. Plus ist im geschützten Test mit einer signierten Vorbereitungslizenz verfügbar.');
+};
 }
 renderNav=function(){apply();oldNav();if(protectedMode())$('#planMode').textContent=plus?(RR_PRODUCT_POLICY.productionEnabled?'Plus':'Plus · Vorbereitung'):'Basic'};
 render=function(){apply();oldRender();updateButtons($('#app'))};
