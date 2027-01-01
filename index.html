@@ -58,7 +58,7 @@
 <main id="app"></main><nav class="bottom" aria-label="Hauptnavigation"></nav>
 <dialog id="dialog"><div id="dialogContent"></div><button class="outline full" id="closeDialog">Schliessen</button></dialog><div id="toast" role="status" aria-live="polite"></div>
 <script id="rr-product-policy">
-const RR_PRODUCT_POLICY=Object.freeze({productionEnabled:false,checkoutEnabled:false,shopURL:'https://www.regenwaldreisen.ch/product/25408729/regenwaldreisen-plus-app-freischaltung'});
+const RR_PRODUCT_POLICY=Object.freeze({productionEnabled:true,checkoutEnabled:true,shopURL:'https://www.regenwaldreisen.ch/product/25408729/regenwaldreisen-plus-app-freischaltung'});
 try{if(RR_PRODUCT_POLICY.productionEnabled||localStorage.getItem('rr:licence:preview')==='1')localStorage.setItem('rr:plus','false')}catch{}
 </script>
 <script src="./app.js"></script>
@@ -933,7 +933,7 @@ async function reloadLicence(){
 }
 const oldOffer=renderPlus,oldRender=render,oldNav=renderNav,oldModal=modal;
 const buyReady=()=>RR_PRODUCT_POLICY.productionEnabled===true&&RR_PRODUCT_POLICY.checkoutEnabled===true&&RR_PRODUCT_POLICY.shopURL==='https://www.regenwaldreisen.ch/product/25408729/regenwaldreisen-plus-app-freischaltung';
-const buying=()=>'<section class="box rr-plan" id="rr-shop"><h2>Regenwaldreisen Plus kaufen</h2><div class="price">EUR 19.90</div><p>Einmaliger Kauf · kein Abonnement. Zahlung ausschliesslich im offiziellen Regenwaldreisen-Webshop. Nach Prüfung der Bestellung und des Zahlungseingangs erhältst du deinen persönlichen Freischaltcode per E-Mail.</p>'+
+const buying=()=>'<section class="box rr-plan" id="rr-shop"><h2>Regenwaldreisen Plus kaufen</h2><div class="price">EUR 19.90</div><p>Einmaliger Kauf · kein Abonnement. Zahlung ausschliesslich im offiziellen Regenwaldreisen-Webshop. Nach Prüfung der Bestellung und des Zahlungseingangs erhältst du deinen persönlichen Freischaltcode per E-Mail. Bitte bestelle Plus einzeln (1 Stück) in einer separaten Bestellung ohne weitere Produkte.</p>'+
  (buyReady()?'<a class="primary full" href="'+esc(RR_PRODUCT_POLICY.shopURL)+'" target="_blank" rel="noopener noreferrer">Zum Webshop – Plus kaufen</a>':'<button class="outline full" type="button" disabled>Plus kaufen · noch nicht erhältlich</button><p class="muted">Der Verkauf ist noch geschlossen. In der App werden keine Zahlungen angenommen.</p>')+
  '</section><section class="box rr-plan" id="rr-install-guide"><h2>Installation &amp; Freischaltung</h2><details><summary>App auf Android, iPhone oder PC installieren</summary><ol><li>Öffne die Reise-App im Browser.</li><li><strong>Android:</strong> Chrome-Menü → «App installieren» oder «Zum Startbildschirm hinzufügen».</li><li><strong>iPhone/iPad:</strong> Safari → Teilen → «Zum Home-Bildschirm».</li><li><strong>PC:</strong> Chrome oder Edge → Installationssymbol in der Adressleiste oder App installieren über das Browsermenü.</li></ol><p>Du kannst die App auch direkt im Browser nutzen. Die Bezeichnungen können je nach Gerät variieren.</p></details><details><summary>'+(RR_PRODUCT_POLICY.productionEnabled?'Plus-Code einlösen':'Freischaltung zum Verkaufsstart')+'</summary><ol><li>'+(RR_PRODUCT_POLICY.productionEnabled?'Plus im offiziellen Webshop kaufen.':'Nach Verkaufsstart Plus im offiziellen Webshop kaufen.')+'</li><li>Auf die persönliche Freischalt-E-Mail warten.</li><li>In der App «Basic &amp; Plus» öffnen, den vollständigen RR2-Code einsetzen und «Code offline prüfen und Plus freischalten» wählen.</li></ol><p>Code sicher aufbewahren; auf einem neuen Gerät kann derselbe Code erneut eingegeben werden. Reisedaten separat verschlüsselt sichern. Kein Konto und keine automatische Synchronisation. Externe Dienste benötigen gegebenenfalls Internet.</p></details></section>';
 const panel=()=>'<section class="box rr-plan" id="rr-permanent"><h2>'+(!protectedMode()?'Verkaufsmodus testen':RR_PRODUCT_POLICY.productionEnabled?'Plus-Freischaltung':'Verkaufsmodus · geschützter Test')+'</h2>'+
@@ -948,7 +948,7 @@ renderPlus=function(){
  if(!protectedMode())return oldOffer()+buying()+panel();
  let html=oldOffer();
  html=html.split('<section class="box rr-plan" id="rr-local-licence">')[0];
- html=html.replace('Kostenlose öffentliche Testversion',RR_PRODUCT_POLICY.productionEnabled?'Basic & Plus':'Geschützter Test des Verkaufsmodus')
+ html=html.replace('Kostenlose öffentliche Testversion',RR_PRODUCT_POLICY.productionEnabled?'Dauerhaft kostenlos mit Basic':'Geschützter Test des Verkaufsmodus')
  .replace(/<button class="primary full" data-enable="true" data-destination="plus">.*?<\/button>/, '<button class="primary full" data-rr-perm="activate">'+(plus?'Aktiv · Plus':entitled()?'Plus verwenden':'Plus mit Freischaltcode aktivieren')+'</button>')
  .replace('Geplanter Endkundenpreis – heute noch kein Kauf möglich.','Einmalpreis geplant · keine Zahlungen aktiv.');
  if(RR_PRODUCT_POLICY.productionEnabled){html=html.replace('Der Verkaufsstart erfolgt erst nach Freigabe. Es werden keine Zahlungen, Kartendaten oder kostenpflichtigen Bestellungen angenommen.',buyReady()?'Käufe sind ausschliesslich über den offiziellen Webshop möglich. Die App verarbeitet keine Zahlungsdaten.':'Der Verkauf ist vorübergehend geschlossen. Die App verarbeitet keine Zahlungsdaten.').replace('Einmalpreis bei Verkaufsstart · kein Abonnement','Einmalpreis · kein Abonnement').replace('Einmalpreis geplant · keine Zahlungen aktiv.',buyReady()?'Kauf ausschliesslich im offiziellen Webshop.':'Verkauf noch geschlossen.');}
@@ -1015,7 +1015,7 @@ document.addEventListener('submit',async e=>{
  if(n!==checkId||!protectedMode())return;pending=false;
  if(!c){message='Freischaltcode ungültig oder für einen anderen Betriebsmodus ausgestellt.';render();return}
  if(!put(KEY,token)){message='Freischaltcode konnte nicht lokal gespeichert werden.';render();return}
- claim=c;verifiedToken=token;put(BASIC,'0');message='✓ Signatur geprüft · Plus freigeschaltet. Keine Zahlung ausgelöst.';apply();save();render();
+ claim=c;verifiedToken=token;put(BASIC,'0');message=RR_PRODUCT_POLICY.productionEnabled?'✓ Signatur geprüft · Plus freigeschaltet.':'✓ Signatur geprüft · Plus freigeschaltet. Keine Zahlung ausgelöst.';apply();save();render();
 });
 window.addEventListener('storage',e=>{if([KEY,MODE,BASIC].includes(e.key))reloadLicence()});
 reloadLicence();
