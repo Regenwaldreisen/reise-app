@@ -57,6 +57,10 @@
 <div id="offline" hidden>Offline – gespeicherte Inhalte sind verfügbar.</div>
 <main id="app"></main><nav class="bottom" aria-label="Hauptnavigation"></nav>
 <dialog id="dialog"><div id="dialogContent"></div><button class="outline full" id="closeDialog">Schliessen</button></dialog><div id="toast" role="status" aria-live="polite"></div>
+<script id="rr-product-policy">
+const RR_PRODUCT_POLICY=Object.freeze({productionEnabled:false,checkoutEnabled:false});
+try{if(RR_PRODUCT_POLICY.productionEnabled||localStorage.getItem('rr:licence:preview')==='1')localStorage.setItem('rr:plus','false')}catch{}
+</script>
 <script src="./app.js"></script>
 <script id="cp-bootstrap">
 /* Public camping catalogue loaded from the daily synchronisation, before all
@@ -888,6 +892,105 @@ document.addEventListener('submit',async e=>{
  result.textContent='✓ Offiziell signierte Testlizenz gültig bis '+new Date(c.exp*1000).toLocaleDateString('de-CH')+'. Keine Zahlung und keine produktive Lizenz.';
 });
 render();
+})();
+</script>
+<script id="rr-permanent-module">
+/* RR2: official signed entitlements, independent of the RR1 diagnostic codes.
+ * Production and checkout remain OFF. Offline validation is not DRM.
+ */
+(function(){
+'use strict';
+const TRUSTED=Object.freeze({"kty":"EC","crv":"P-256","x":"VB11kaCSOCT0sM4SRg9pKcxhUmGCrzdBAy86cHJ04Fc","y":"ukeqFrYXCGla4uPyfIvNBXc744bXtd6Leq2_GtRzn7M"});
+const KEY='rr:licence:rr2',MODE='rr:licence:preview',PREF='rr:licence:demo-pref',BASIC='rr:licence:basic';
+const get=k=>{try{return localStorage.getItem(k)}catch{return null}};
+const put=(k,v)=>{try{localStorage.setItem(k,v);return localStorage.getItem(k)===v}catch{return false}};
+const protectedMode=()=>RR_PRODUCT_POLICY.productionEnabled||get(MODE)==='1';
+const requiredKind=()=>RR_PRODUCT_POLICY.productionEnabled?'plus-paid':'plus-preview';
+const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
+const utf8=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
+let claim=null, verifiedToken=null, checkId=0, message='',pending=false;
+async function verifyPermanent(code,kind,now=Date.now()){
+ try{
+  if(typeof code!=='string'||code.length>2048||!['plus-preview','plus-paid'].includes(kind))return null;
+  const [prefix,p,s,...extra]=code.trim().split('.');
+  if(prefix!=='RR2'||extra.length||!/^[A-Za-z0-9_-]+$/.test(p||'')||!/^[A-Za-z0-9_-]{86}$/.test(s||''))return null;
+  const key=await crypto.subtle.importKey('jwk',TRUSTED,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+  if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64(s),utf8.encode(prefix+'.'+p)))return null;
+  const c=JSON.parse(dec.decode(b64(p))),kid=[...new Uint8Array(await crypto.subtle.digest('SHA-256',utf8.encode(JSON.stringify(TRUSTED))))].map(x=>x.toString(16).padStart(2,'0')).join('').slice(0,24);
+  if(!c||Object.keys(c).sort().join(',')!=='aud,iat,id,iss,kid,kind,product,v'||c.v!==2||c.iss!=='regenwaldreisen'||c.aud!=='reise-app'||c.product!=='RR-APP-PLUS'||c.kind!==kind||c.kid!==kid||typeof c.id!=='string'||!/^[A-Za-z0-9_-]{22}$/.test(c.id)||!Number.isSafeInteger(c.iat)||c.iat<=0||c.iat>Math.floor(now/1000)+60)return null;
+  return c;
+ }catch{return null}
+}
+const entitled=()=>!!claim&&verifiedToken===get(KEY)&&claim.kind===requiredKind();
+const apply=()=>{if(protectedMode())plus=entitled()&&get(BASIC)!=='1'};
+async function reloadLicence(){
+ const n=++checkId;claim=null;verifiedToken=null;pending=false;apply();
+ if(!protectedMode()){render();return}
+ const token=get(KEY);if(!token){render();return}
+ pending=true;render();const c=await verifyPermanent(token,requiredKind());
+ if(n!==checkId||!protectedMode()||get(KEY)!==token)return;
+ pending=false;claim=c;verifiedToken=c?token:null;render();
+}
+const oldOffer=renderPlus,oldRender=render,oldNav=renderNav,oldModal=modal;
+const panel=()=>'<section class="box rr-plan" id="rr-permanent"><h2>'+(!protectedMode()?'Verkaufsmodus testen':RR_PRODUCT_POLICY.productionEnabled?'Plus-Freischaltung':'Verkaufsmodus · geschützter Test')+'</h2>'+
+ (!protectedMode()?'<p>Teste die echte Basic-/Plus-Sperre mit einem lokal ausgestellten RR2-Vorbereitungscode. Der öffentliche kostenlose Plus-Test bleibt verfügbar. Keine Zahlung und keine echte Kundenlizenz.</p><button class="outline full" data-rr-perm="enter">Verkaufsmodus testen</button>':
+ '<p>'+ (RR_PRODUCT_POLICY.productionEnabled?'Plus benötigt einen offiziell signierten dauerhaften Kundencode.':'Im geschützten Test ist Basic kostenlos. Plus benötigt einen signierten RR2-Vorbereitungscode. Dieser gilt nur in der Vorbereitung, nicht im späteren Verkaufsbetrieb.')+'</p>'+
+ '<p role="status" id="rr-perm-status">'+esc(pending?'Signatur wird geprüft …':message||(entitled()?'✓ Offiziell signierte '+(RR_PRODUCT_POLICY.productionEnabled?'Dauerlizenz':'Vorbereitungslizenz')+' · '+(plus?'Plus aktiv':'Basic aktiv, Plus verfügbar'):'Basic aktiv · keine gültige Plus-Lizenz.'))+'</p>'+
+ '<form id="rr-perm-form"><div class="field"><label for="rr-perm-code">Persönlicher Freischaltcode (RR2)</label><textarea id="rr-perm-code" rows="4" maxlength="2048" required autocomplete="off" spellcheck="false" placeholder="RR2.…"></textarea></div><button class="primary full" type="submit" '+(pending?'disabled':'')+'>Code offline prüfen und Plus freischalten</button></form>'+
+ (entitled()?'<button class="outline full" data-rr-perm="remove">Lizenz auf diesem Gerät entfernen</button>':'')+
+ (!RR_PRODUCT_POLICY.productionEnabled?'<button class="outline full" data-rr-perm="exit">Zum kostenlosen öffentlichen Test zurück</button>':'')
+ )+'<p class="muted">Kein Kauf in der App. '+(RR_PRODUCT_POLICY.checkoutEnabled?'Zahlungsfreigabe separat erforderlich.':'Zahlungen deaktiviert.')+'</p></section>';
+renderPlus=function(){
+ if(!protectedMode())return oldOffer()+panel();
+ let html=oldOffer();
+ html=html.split('<section class="box rr-plan" id="rr-local-licence">')[0];
+ html=html.replace('Kostenlose öffentliche Testversion',RR_PRODUCT_POLICY.productionEnabled?'Basic & Plus':'Geschützter Test des Verkaufsmodus')
+ .replace(/<button class="primary full" data-enable="true" data-destination="plus">.*?<\/button>/, '<button class="primary full" data-rr-perm="activate">'+(plus?'Aktiv · Plus':entitled()?'Plus verwenden':'Plus mit Freischaltcode aktivieren')+'</button>')
+ .replace('Geplanter Endkundenpreis – heute noch kein Kauf möglich.','Einmalpreis geplant · keine Zahlungen aktiv.');
+ return html+panel();
+};
+function updateButtons(root){
+ if(!protectedMode()||!root?.querySelectorAll)return;
+ for(const b of root.querySelectorAll('button[data-enable="true"],button[data-enablefav],button[data-enableadd],button[data-enableparkfav],button[data-enableparkadd]'))b.textContent=entitled()?'Plus verwenden':'Plus mit Freischaltcode aktivieren';
+ for(const el of root.querySelectorAll('.premium p, .rv-card p, #dialogContent p')){
+  if(el.children?.length)continue;
+  const t=el.textContent;
+  if(t&&/teste plus kostenlos|plus kostenlos testen|kostenlosen plus-test|plus-test kostenlos|plus gratis testen|plus unverbindlich testen/i.test(t))el.textContent=t.replace(/teste plus kostenlos|plus kostenlos testen|kostenlosen plus-test|plus-test kostenlos|plus gratis testen|plus unverbindlich testen/gi,'Plus mit Freischaltcode aktivieren');
+ }
+}
+renderNav=function(){apply();oldNav();if(protectedMode())$('#planMode').textContent=plus?(RR_PRODUCT_POLICY.productionEnabled?'Plus':'Plus · Vorbereitung'):'Basic'};
+render=function(){apply();oldRender();updateButtons($('#app'))};
+modal=function(html){apply();oldModal(html);updateButtons($('#dialogContent'))};
+function activate(){if(entitled()){put(BASIC,'0');message='';apply();save();close();go('plus')}else{message='Bitte einen gültigen RR2-Freischaltcode eingeben.';close();go('plus');document.getElementById('rr-permanent')?.scrollIntoView({block:'start'})}}
+document.addEventListener('click',e=>{
+ const b=e.target.closest?.('button');if(!b)return;const d=b.dataset,action=d.rrPerm;
+ if(action){
+  e.preventDefault();e.stopImmediatePropagation();
+  if(action==='enter'&&!RR_PRODUCT_POLICY.productionEnabled){put(PREF,plus?'1':'0');if(!put(MODE,'1')){toast('Speicherung nicht möglich.');return}put(BASIC,'0');claim=null;verifiedToken=null;message='';close();go('plus');reloadLicence()}
+  if(action==='exit'&&!RR_PRODUCT_POLICY.productionEnabled){++checkId;claim=null;verifiedToken=null;pending=false;message='';put(MODE,'0');plus=get(PREF)==='1';save();close();go('plus')}
+  if(action==='activate')activate();
+  if(action==='remove'&&protectedMode()&&window.confirm('Freischaltcode nur auf diesem Gerät entfernen? Deine Reisedaten bleiben erhalten.')){++checkId;put(KEY,'');claim=null;verifiedToken=null;pending=false;message='Lizenz auf diesem Gerät entfernt.';apply();save();render()}
+  return;
+ }
+ if(!protectedMode())return;
+ if(d.enable!==undefined||d.enablefav||d.enableadd||d.enableparkfav||d.enableparkadd){
+  e.preventDefault();e.stopImmediatePropagation();
+  if(d.enable==='false'){put(BASIC,'1');apply();save();close();go('plus');return}
+  activate();
+ }
+},true);
+document.addEventListener('submit',async e=>{
+ if(e.target?.id!=='rr-perm-form')return;e.preventDefault();if(!protectedMode()||pending)return;
+ const input=document.getElementById('rr-perm-code');if(!input)return;
+ const token=input.value.trim();input.value='';const n=++checkId;pending=true;message='';render();
+ const c=await verifyPermanent(token,requiredKind());
+ if(n!==checkId||!protectedMode())return;pending=false;
+ if(!c){message='Freischaltcode ungültig oder für einen anderen Betriebsmodus ausgestellt.';render();return}
+ if(!put(KEY,token)){message='Freischaltcode konnte nicht lokal gespeichert werden.';render();return}
+ claim=c;verifiedToken=token;put(BASIC,'0');message='✓ Signatur geprüft · Plus freigeschaltet. Keine Zahlung ausgelöst.';apply();save();render();
+});
+window.addEventListener('storage',e=>{if([KEY,MODE,BASIC].includes(e.key))reloadLicence()});
+reloadLicence();
 })();
 </script>
 </body></html>

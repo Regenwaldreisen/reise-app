@@ -1,0 +1,9 @@
+# Regenwaldreisen – Verkaufsvorbereitung 1.3
+Stand: 1. Januar 2027. **Kein Live-Verkauf, keine Zahlungen, kein echter Kundenversand.**
+- Windows-Manager 1.3: ZIP entpacken, alte Version mit Strg+C beenden, Start-Lizenzmanager.cmd öffnen, bestehendes Passwort verwenden. Die vorhandene lokale Datenbank und der bisherige Signaturschlüssel bleiben erhalten. Neue verschlüsselte Sicherung erstellen.
+- Im Manager einen RR2-Vorbereitungscode erzeugen/anzeigen; der passende offizielle Schlüssel ist Voraussetzung. In der App Basic & Plus → Verkaufsmodus testen; ohne gültigen Code bleiben Plus-Funktionen gesperrt. RR2-Code einfügen, offline freischalten, neu laden. Die öffentliche kostenlose Testversion bleibt verfügbar.
+- RR2 plus-preview ist nicht mit RR2 plus-paid austauschbar. RR1-Testcodes bleiben diagnostisch und 30 Tage gültig. Die spätere Kundendauerlizenz verwendet nur RR2 plus-paid. Die Signatur wird lokal und mit dem fest hinterlegten öffentlichen Schlüssel geprüft. Keine privaten Schlüssel oder Kundendaten in GitHub.
+- Der produktive Modus der App und der produktive Ausstellungsendpunkt sind deaktiviert. Checkout und tatsächlicher Kundenversand sind weiterhin gesperrt. Die vorbereitete E-Mail ist nur eine Vorschau und wird nicht versendet.
+- Webador-Feed enthält keine Produktposition: vor einer späteren echten Freigabe sind Bestelldetail, Produkt, Stückzahl, Währung, Preis, Zahlungseingang und Empfänger manuell zu prüfen. Automatische Prüfung im Feed genügt nicht.
+- Offline-Codes sind übertragbar, nicht absolut kopiergeschützt; kein sofortiger zentraler Widerruf. Datensicherung separat vom Passwort aufbewahren.
+- Windows-Selbsttest.cmd prüft 24 synthetische Fälle; keine Verbindungen zu Webador oder SMTP, keine Zahlung. Der App-Regressionslauf verwendet synthetische Daten und einen isolierten Testschlüssel.
