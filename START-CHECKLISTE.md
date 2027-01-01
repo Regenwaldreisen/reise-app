@@ -1,22 +1,24 @@
-# Checkliste vor der Verkaufsfreigabe
-Stand: 1. Januar 2027. **Verkauf gesperrt. Keine Zahlungen, keine Kundenlizenzen, kein Kundenversand.**
+# Regenwaldreisen Plus – definitive Verkaufsvorbereitung
+Stand: 1. Januar 2027. **Verkauf geschlossen, keine produktiven Lizenzen, keine Zahlungen und kein echter Kundenversand.**
 
-## Abgeschlossen
-- [x] Windows-Lizenzmanager 1.3 mit bestehendem Schlüssel erfolgreich gestartet.
-- [x] Synthetische Bestellungen, Doppeleinträge und unbezahlte Bestellungen geprüft.
-- [x] 24 automatisierte Tests für Signaturen, Schlüssel, verschlüsselte Datensicherung, lokale API, Testbestellungen und SMTP bestanden.
-- [x] Webador-Feed-Schema geprüft; der Feed enthält keine Produktposition.
-- [x] SMTP-Anmeldung und ausdrücklich ausgelöste Testnachricht an das eigene Postfach erfolgreich.
-- [x] Offiziell signierter RR2-Vorbereitungscode in der veröffentlichten App geprüft; Plus-Funktion und Favorit nach Neustart erhalten (Bestätigung des Betreibers).
-- [x] Öffentliche kostenlose App und geschützter Vorbereitungstest getrennt.
+## Erledigt
+- [x] Basic kostenlos und Plus für alle in der App vorhandenen Reiseziele; öffentlicher kostenloser Testbetrieb bleibt erhalten.
+- [x] Dauerhafte RR2-Vorbereitungslizenz mit offiziell hinterlegtem öffentlichem Schlüssel; PC, Smartphone, Offline-Nutzung und Neustart vom Betreiber getestet.
+- [x] Lizenzmanager 1.4: vollständige fiktive Bestellung, E-Mail-Vorschau, Versand-Simulation, Doppelbestellung und unbezahlte Bestellung vom Betreiber geprüft.
+- [x] Produkt Webador ID 25408729, Produktbild, Beschreibung, EUR 19.90 einmalig, kein Abo. Öffentliche Detailseite geprüft: Produkt ausverkauft (Bestand 0).
+- [x] Kauf-Schaltfläche mit fester Produktadresse vorbereitet; nur bei separater Produktiv- UND Checkout-Freigabe aktiv. Keine Zahlung in der App.
+- [x] Kundenanleitung in der App und im E-Mail-Entwurf; Installation ohne App-Store-Zwang, offline signierte Kundenlizenz, lokale Datensicherung.
+- [x] Lizenzmanager 1.5: künftige Einzelfreigabe, erneute Feed-Prüfung, verschlüsselte Empfängeradresse, einmaliger Versandversuch nach ausdrücklicher Freigabe. Keine produktiven Funktionen aktiviert.
+- [x] 32 automatisierte Manager-Tests inkl. isolierter hypothetischer Produktivprüfung ausschliesslich mit synthetischem Feed und simuliertem SMTP-Kanal. PWA-Regressionstests bestanden. Wechsel von 1.4 und Wiederherstellung einer alten Sicherung geprüft.
 
-## Vor einem Entscheid über die Verkaufsfreigabe
-- [ ] Neue verschlüsselte Datensicherung im Lizenzmanager 1.3 erstellen; Passwort getrennt aufbewahren. Sicherung nicht in GitHub ablegen.
-- [ ] Zweites Gerät (Smartphone): App installieren, geschützten Verkaufsmodus auswählen, Vorbereitungscode eingeben, Favorit speichern. Offline öffnen und gespeicherte Daten sowie Lizenz prüfen. Externe Karten, Webseiten oder Wetter können Internet benötigen.
-- [ ] Preis und Währung im Webador-Produkt abgleichen (geplant: EUR 19.90 einmalig); Rechts- und Produktinformationen für die tatsächliche Zielgruppe prüfen. Shop unverändert lassen, bis die verantwortliche Person die Freigabe ausdrücklich erteilt.
-- [ ] Echtes Bestelldetail vor einer späteren Kundenfreigabe einzeln überprüfen: Produkt, Stückzahl, Währung, bestätigter Zahlungseingang, Betrag und Empfänger. Der reine Webador-Feed genügt nicht.
-- [ ] Kunden-E-Mail-Vorlage, Support- und Wiederherstellungsablauf prüfen. Kein Versand an Kunden in der Vorbereitung.
-- [ ] Gesonderte Freigabeentscheidung: produktiver App-Modus, produktive Lizenzvergabe, Checkout und tatsächlicher Kundenversand werden separat kontrolliert. Nicht gemeinsam oder automatisch einschalten.
+## Vor einer separaten Verkaufsentscheidung
+- [ ] Version 1.5 auf Windows nach einer verschlüsselten 1.4-Sicherung starten, 32 Selbsttests ausführen, bestehenden Schlüssel, Testjournal und deaktivierte Live-Bedienelemente kontrollieren. Neue Sicherung erstellen.
+- [ ] Öffentliche App auf Smartphone aktualisieren, Basic & Plus öffnen: EUR 19.90, Kauf-Schaltfläche deaktiviert, Installationsanleitung sichtbar, Testmodus weiterhin verfügbar.
+- [ ] Betreiber prüft endgültige Kunden-/Rechtsinformationen für Zielmärkte, Datenschutz, Support, Rückerstattung, Gerätewechsel und Preis/Steuern; keine weitere Rechts- oder Steuerprüfung behauptet.
+- [ ] Prüfen, ob der Webador-Feed die exakte Spalte „E-Mail“ und die erwarteten Bestellnummer-/Status-/Betragsspalten enthält. Produktposition steht weiterhin nur im Webador-Bestelldetail.
+- [ ] Gesonderte ausdrückliche Freigabe je Funktion: Produktivmodus der App; produktive Lizenzvergabe; kontrollierter Kundenversand; Webshop-Checkout und Produktbestand. Freigabereihenfolge so planen, dass niemand kauft, bevor die Lieferung sicher möglich ist. Erst am Go-live den Produktbestand und Shoptext ändern oder den Kauf öffnen.
+- [ ] Nach Freigabe erste echte Bestellung einzeln kontrollieren, keine automatische Freigabe oder Versand. Zustellbarkeit und Support erst im echten Betrieb verifizieren.
+- [ ] Sicherungs- und Wiederherstellungsprozess in der Betriebsorganisation festlegen. Nach Rücksicherung eines alten Backups vor erneutem Verkauf das Bestell- und Versandjournal mit Webador und eigenem Postfach abgleichen.
 
-## Grenzen des lokalen Modells
-Der private Signaturschlüssel bleibt beim Betreiber. RR2-Vorbereitungscodes sind keine produktiven Kundenlizenzen. RR2-Dauerlizenzen sind offline prüfbar, aber kopierbar und nicht sofort zentral widerrufbar. Die App bleibt auch bei ausgeschaltetem Windows-PC verfügbar; eine spätere lokale Bestellprüfung benötigt den gestarteten Manager. Die App speichert persönliche Reisedaten auf dem jeweiligen Gerät; es gibt keine automatische geräteübergreifende Synchronisation.
+## Grenzen
+Private Signatur und Mailzugang bleiben lokal auf dem Windows-PC. Kein öffentlich erreichbarer Lizenzserver. Die App ist auch bei ausgeschaltetem PC verfügbar; Bestellungen erst bei gestartetem Manager bearbeitbar. Offline-Lizenzen sind kopierbar, ein sofortiger zentraler Widerruf ist nicht möglich. Daten werden nicht geräteübergreifend synchronisiert. Nach SMTP-Annahme ist keine Zustellung garantiert; bei unklarem Versandstatus kein automatischer Neuversand. Keine realen Bestellungen wurden in den neuen Produktionsablauf eingegeben.

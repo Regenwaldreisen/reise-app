@@ -58,7 +58,7 @@
 <main id="app"></main><nav class="bottom" aria-label="Hauptnavigation"></nav>
 <dialog id="dialog"><div id="dialogContent"></div><button class="outline full" id="closeDialog">Schliessen</button></dialog><div id="toast" role="status" aria-live="polite"></div>
 <script id="rr-product-policy">
-const RR_PRODUCT_POLICY=Object.freeze({productionEnabled:false,checkoutEnabled:false});
+const RR_PRODUCT_POLICY=Object.freeze({productionEnabled:false,checkoutEnabled:false,shopURL:'https://www.regenwaldreisen.ch/product/25408729/regenwaldreisen-plus-app-freischaltung'});
 try{if(RR_PRODUCT_POLICY.productionEnabled||localStorage.getItem('rr:licence:preview')==='1')localStorage.setItem('rr:plus','false')}catch{}
 </script>
 <script src="./app.js"></script>
@@ -754,18 +754,18 @@ render();
 'use strict';
 const STAGE = (()=>{try{const n=document.getElementById('rr-sale-config');const c=n?JSON.parse(n.textContent):null;return c?.mode==='staging'&&c.publicKey?.kty==='EC'&&c.publicKey?.crv==='P-256'?c:null}catch{return null}})();
 const LICENSE_KEY='rr:license:stage-v1';
-const PRICES={CHF:'19.90',EUR:'19.90'};
+const PRICES={EUR:'19.90'};
 const $s=id=>document.getElementById(id), E=s=>esc(String(s??''));
 const featuresBasic=['Alle Reiseziele · Unterkünfte · Campingplätze · Nationalparks','Reisekataloge, Übersichtskarten und Direktbuchungslinks','Reisechecklisten für alle Reiseziele','Währungsrechner, GPS-Standort, Reisewetter und Länderinformationen'];
 const featuresPlus=['Alle Basic-Funktionen','Favoriten für Unterkünfte, Campingplätze und Naturgebiete','Reiseplaner mit Datum, Übernachtungen, eigener Karte und PDF-Export','Intelligenter Reiseassistent: Interessen und Dauer wählen','Reisetagebuch mit Fotos und PDF-Reisebuch','Meine Reise live: Tagesprogramm, Umgebung und erweitertes Offline-Reisepaket','Reisekasse: Budget, Ausgaben, Belegfotos und PDF-Abrechnung','Verschlüsselter Reisetresor mit Offline-Dokumenten'];
-let currency='CHF', licenceMessage='', currentClaim=null, busy=false;
+let currency='EUR', licenceMessage='', currentClaim=null, busy=false;
 const list=a=>'<ul>'+a.map(s=>'<li>'+E(s)+'</li>').join('')+'</ul>';
 function offer(){
  const trial=!STAGE;
  return head('Basic & Plus','Entdecken. Planen. Erleben. Erinnern.')+
  '<section class="rr-offer-notice"><strong>'+(trial?'Kostenlose öffentliche Testversion':'Geschützter Testbetrieb')+'</strong><p>Der Verkaufsstart erfolgt erst nach Freigabe. Es werden keine Zahlungen, Kartendaten oder kostenpflichtigen Bestellungen angenommen.</p></section>'+
  '<div class="compare rr-offer-compare"><section class="box rr-plan"><h2>Basic</h2><div class="price">Gratis</div><p class="muted">Dauerhaft kostenlos · ohne Konto</p>'+list(featuresBasic)+'<button class="outline full" data-enable="false">'+(!plus?'Aktiv · Basic':'Zu Basic wechseln')+'</button></section>'+
- '<section class="box premium rr-plan"><h2>Plus</h2><div class="rr-price-controls"><label for="rr-sale-currency">Währung</label><select id="rr-sale-currency"><option value="CHF" '+(currency==='CHF'?'selected':'')+'>CHF</option><option value="EUR" '+(currency==='EUR'?'selected':'')+'>EUR</option></select></div><div class="price">'+currency+' '+PRICES[currency]+'</div><p><strong>Einmalpreis bei Verkaufsstart · kein Abonnement</strong></p><p class="muted">Geplanter Endkundenpreis – heute noch kein Kauf möglich.</p>'+list(featuresPlus)+
+ '<section class="box premium rr-plan"><h2>Plus</h2><div class="price">EUR 19.90</div><p><strong>Einmalpreis bei Verkaufsstart · kein Abonnement</strong></p><p class="muted">Geplanter Endkundenpreis – heute noch kein Kauf möglich.</p>'+list(featuresPlus)+
  (trial?'<button class="primary full" data-enable="true" data-destination="plus">'+(plus?'Aktiv · Plus-Test':'Plus kostenlos testen')+'</button>':'<button class="primary full" data-rr-sale="redeem">'+(currentClaim?'Testlizenz verwalten':'Testlizenz wiederherstellen')+'</button><p class="muted">Nur vom Betreiber ausgegebene Testlizenzen. Keine kostenpflichtigen Lizenzen verfügbar.</p>')+
  '<p class="rr-sale-status" role="status">'+E(licenceMessage)+'</p></section></div>'+
  '<section class="box rr-plan"><h2>Meine Daten sichern</h2><p>Exportiere deine persönlichen Reisedaten einschliesslich Fotos, Belegen und verschlüsselten Tresordokumenten in eine passwortgeschützte Datei. Import auf einem neuen, leeren Gerät – kein Cloud-Speicher und keine Übertragung an Regenwaldreisen.</p><div class="rr-offer-actions"><button class="outline" data-rr-sale="backup">Sicherung erstellen</button><button class="outline" data-rr-sale="restore">Sicherung wiederherstellen</button></div></section>'+
@@ -932,6 +932,10 @@ async function reloadLicence(){
  pending=false;claim=c;verifiedToken=c?token:null;render();
 }
 const oldOffer=renderPlus,oldRender=render,oldNav=renderNav,oldModal=modal;
+const buyReady=()=>RR_PRODUCT_POLICY.productionEnabled===true&&RR_PRODUCT_POLICY.checkoutEnabled===true&&RR_PRODUCT_POLICY.shopURL==='https://www.regenwaldreisen.ch/product/25408729/regenwaldreisen-plus-app-freischaltung';
+const buying=()=>'<section class="box rr-plan" id="rr-shop"><h2>Regenwaldreisen Plus kaufen</h2><div class="price">EUR 19.90</div><p>Einmaliger Kauf · kein Abonnement. Zahlung ausschliesslich im offiziellen Regenwaldreisen-Webshop. Nach Prüfung der Bestellung und des Zahlungseingangs erhältst du deinen persönlichen Freischaltcode per E-Mail.</p>'+
+ (buyReady()?'<a class="primary full" href="'+esc(RR_PRODUCT_POLICY.shopURL)+'" target="_blank" rel="noopener noreferrer">Zum Webshop – Plus kaufen</a>':'<button class="outline full" type="button" disabled>Plus kaufen · noch nicht erhältlich</button><p class="muted">Der Verkauf ist noch geschlossen. In der App werden keine Zahlungen angenommen.</p>')+
+ '</section><section class="box rr-plan" id="rr-install-guide"><h2>Installation &amp; Freischaltung</h2><details><summary>App auf Android, iPhone oder PC installieren</summary><ol><li>Öffne die Reise-App im Browser.</li><li><strong>Android:</strong> Chrome-Menü → «App installieren» oder «Zum Startbildschirm hinzufügen».</li><li><strong>iPhone/iPad:</strong> Safari → Teilen → «Zum Home-Bildschirm».</li><li><strong>PC:</strong> Chrome oder Edge → Installationssymbol in der Adressleiste oder App installieren über das Browsermenü.</li></ol><p>Du kannst die App auch direkt im Browser nutzen. Die Bezeichnungen können je nach Gerät variieren.</p></details><details><summary>'+(RR_PRODUCT_POLICY.productionEnabled?'Plus-Code einlösen':'Freischaltung zum Verkaufsstart')+'</summary><ol><li>'+(RR_PRODUCT_POLICY.productionEnabled?'Plus im offiziellen Webshop kaufen.':'Nach Verkaufsstart Plus im offiziellen Webshop kaufen.')+'</li><li>Auf die persönliche Freischalt-E-Mail warten.</li><li>In der App «Basic &amp; Plus» öffnen, den vollständigen RR2-Code einsetzen und «Code offline prüfen und Plus freischalten» wählen.</li></ol><p>Code sicher aufbewahren; auf einem neuen Gerät kann derselbe Code erneut eingegeben werden. Reisedaten separat verschlüsselt sichern. Kein Konto und keine automatische Synchronisation. Externe Dienste benötigen gegebenenfalls Internet.</p></details></section>';
 const panel=()=>'<section class="box rr-plan" id="rr-permanent"><h2>'+(!protectedMode()?'Verkaufsmodus testen':RR_PRODUCT_POLICY.productionEnabled?'Plus-Freischaltung':'Verkaufsmodus · geschützter Test')+'</h2>'+
  (!protectedMode()?'<p>Teste die echte Basic-/Plus-Sperre mit einem lokal ausgestellten RR2-Vorbereitungscode. Der öffentliche kostenlose Plus-Test bleibt verfügbar. Keine Zahlung und keine echte Kundenlizenz.</p><button class="outline full" data-rr-perm="enter">Verkaufsmodus testen</button>':
  '<p>'+ (RR_PRODUCT_POLICY.productionEnabled?'Plus benötigt einen offiziell signierten dauerhaften Kundencode.':'Im geschützten Test ist Basic kostenlos. Plus benötigt einen signierten RR2-Vorbereitungscode. Dieser gilt nur in der Vorbereitung, nicht im späteren Verkaufsbetrieb.')+'</p>'+
@@ -939,15 +943,16 @@ const panel=()=>'<section class="box rr-plan" id="rr-permanent"><h2>'+(!protecte
  '<form id="rr-perm-form"><div class="field"><label for="rr-perm-code">Persönlicher Freischaltcode (RR2)</label><textarea id="rr-perm-code" rows="4" maxlength="2048" required autocomplete="off" spellcheck="false" placeholder="RR2.…"></textarea></div><button class="primary full" type="submit" '+(pending?'disabled':'')+'>Code offline prüfen und Plus freischalten</button></form>'+
  (entitled()?'<button class="outline full" data-rr-perm="remove">Lizenz auf diesem Gerät entfernen</button>':'')+
  (!RR_PRODUCT_POLICY.productionEnabled?'<button class="outline full" data-rr-perm="exit">Zum kostenlosen öffentlichen Test zurück</button>':'')
- )+'<p class="muted">Kein Kauf in der App. '+(RR_PRODUCT_POLICY.checkoutEnabled?'Zahlungsfreigabe separat erforderlich.':'Zahlungen deaktiviert.')+'</p></section>';
+ )+'<p class="muted">Kein Kauf in der App. '+(buyReady()?'Der Kauf erfolgt ausschliesslich im Webshop.':'Zahlungen deaktiviert.')+'</p></section>';
 renderPlus=function(){
- if(!protectedMode())return oldOffer()+panel();
+ if(!protectedMode())return oldOffer()+buying()+panel();
  let html=oldOffer();
  html=html.split('<section class="box rr-plan" id="rr-local-licence">')[0];
  html=html.replace('Kostenlose öffentliche Testversion',RR_PRODUCT_POLICY.productionEnabled?'Basic & Plus':'Geschützter Test des Verkaufsmodus')
  .replace(/<button class="primary full" data-enable="true" data-destination="plus">.*?<\/button>/, '<button class="primary full" data-rr-perm="activate">'+(plus?'Aktiv · Plus':entitled()?'Plus verwenden':'Plus mit Freischaltcode aktivieren')+'</button>')
  .replace('Geplanter Endkundenpreis – heute noch kein Kauf möglich.','Einmalpreis geplant · keine Zahlungen aktiv.');
- return html+panel();
+ if(RR_PRODUCT_POLICY.productionEnabled){html=html.replace('Der Verkaufsstart erfolgt erst nach Freigabe. Es werden keine Zahlungen, Kartendaten oder kostenpflichtigen Bestellungen angenommen.',buyReady()?'Käufe sind ausschliesslich über den offiziellen Webshop möglich. Die App verarbeitet keine Zahlungsdaten.':'Der Verkauf ist vorübergehend geschlossen. Die App verarbeitet keine Zahlungsdaten.').replace('Einmalpreis bei Verkaufsstart · kein Abonnement','Einmalpreis · kein Abonnement').replace('Einmalpreis geplant · keine Zahlungen aktiv.',buyReady()?'Kauf ausschliesslich im offiziellen Webshop.':'Verkauf noch geschlossen.');}
+ return html+buying()+panel();
 };
 // Only known promotional copy is changed, and only in the protected mode.
 const accessHint=()=>entitled()?'Wähle «Plus verwenden», um diese Funktion zu nutzen.':'Diese Plus-Funktion benötigt einen gültigen Freischaltcode.';
