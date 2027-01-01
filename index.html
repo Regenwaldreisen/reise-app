@@ -853,19 +853,21 @@ render();
 })();
 </script>
 <script id="rr-local-licence-module">
-/* Local Windows licence manager interoperability. No checkout or live licence activation.
- * Imported public keys are allowed ONLY in this explicit demo verification form.
- * Future paid mode MUST pin the operator's public key; never trust customer-supplied keys.
+/* Regenwaldreisen: only the operator's pinned PUBLIC verification key is trusted.
+ * Existing signed RR1 test codes remain interoperable. No purchase, no paid
+ * activation and no localStorage entitlement are created by this checker.
+ * Private signing key stays exclusively in the Windows licence manager.
  */
 (function(){
 'use strict';
+const RR_TRUSTED_PUBLIC_KEY=Object.freeze({"kty":"EC","crv":"P-256","x":"VB11kaCSOCT0sM4SRg9pKcxhUmGCrzdBAy86cHJ04Fc","y":"ukeqFrYXCGla4uPyfIvNBXc744bXtd6Leq2_GtRzn7M"});
 const utf8=new TextEncoder(),dec=new TextDecoder('utf-8',{fatal:true});
 const b64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),x=>x.charCodeAt(0));
 const hex=bytes=>[...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,'0')).join('');
-async function verifyLocalTestLicence(code,inputKey,now=Date.now()){
+async function verifyPinnedTestLicence(code,now=Date.now()){
  try{
-  if(typeof code!=='string'||code.length>2048||!inputKey||inputKey.kty!=='EC'||inputKey.crv!=='P-256'||Object.hasOwn(inputKey,'d')||!['x','y'].every(k=>typeof inputKey[k]==='string'&&/^[A-Za-z0-9_-]{43}$/.test(inputKey[k])))return null;
-  const jwk={kty:'EC',crv:'P-256',x:inputKey.x,y:inputKey.y},parts=code.trim().split('.');
+  if(typeof code!=='string'||code.length>2048)return null;
+  const jwk=RR_TRUSTED_PUBLIC_KEY,parts=code.trim().split('.');
   if(parts.length!==3||parts[0]!=='RR1'||!/^[A-Za-z0-9_-]+$/.test(parts[1])||!/^[A-Za-z0-9_-]{86}$/.test(parts[2]))return null;
   const key=await crypto.subtle.importKey('jwk',jwk,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
   if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,b64(parts[2]),utf8.encode(parts.slice(0,2).join('.'))))return null;
@@ -874,18 +876,18 @@ async function verifyLocalTestLicence(code,inputKey,now=Date.now()){
   return c;
  }catch{return null}
 }
-const markup=()=>'<section class="box rr-plan" id="rr-local-licence"><h2>Lokalen Testcode prüfen</h2><p>Der Regenwaldreisen-Lizenzmanager erstellt digital signierte Testcodes. Hier kannst du den Code auf deinem Gerät prüfen – auch offline, ohne Zahlung oder Übertragung an Regenwaldreisen.</p><form id="rr-local-test-form"><div class="field"><label for="rr-local-public">Öffentlicher Test-Prüfschlüssel (JSON)</label><textarea id="rr-local-public" rows="3" maxlength="1200" required placeholder="Öffentlichen Prüfschlüssel aus dem Lizenzmanager einfügen" autocomplete="off" spellcheck="false"></textarea></div><div class="field"><label for="rr-local-code">Persönlicher Test-Freischaltcode</label><textarea id="rr-local-code" rows="3" required maxlength="2048" placeholder="RR1.…" autocomplete="off" spellcheck="false"></textarea></div><button type="submit" class="outline full">Testcode offline prüfen</button><p id="rr-local-result" role="status" aria-live="polite" class="rr-sale-status"></p></form><p class="muted">Nur Testprüfung: Der eingefügte Schlüssel dient ausschliesslich diesem Test. Für den späteren Verkauf wird der offizielle öffentliche Schlüssel fest in der App hinterlegt. Der Plus-Test bleibt kostenlos; keine echte Freischaltung oder Zahlung.</p></section>';
+const markup=()=>'<section class="box rr-plan" id="rr-local-licence"><h2>Lokalen Testcode prüfen</h2><p>Der offizielle öffentliche Prüfschlüssel von Regenwaldreisen ist fest in der App hinterlegt. Gib nur deinen persönlichen Test-Freischaltcode ein. Die Signatur wird direkt auf deinem Gerät geprüft – auch offline.</p><form id="rr-local-test-form"><div class="field"><label for="rr-local-code">Persönlicher Test-Freischaltcode</label><textarea id="rr-local-code" rows="4" maxlength="2048" required placeholder="RR1.…" autocomplete="off" spellcheck="false"></textarea></div><button class="outline full" type="submit">Testcode offline prüfen</button><p id="rr-local-result" role="status" aria-live="polite"></p></form><p class="muted">Nur Testprüfung. Ein zusätzlicher Prüfschlüssel aus älteren Test-E-Mails ist nicht mehr nötig. Keine produktive Lizenz, keine Zahlung. Der kostenlose Plus-Test bleibt verfügbar.</p></section>';
 const old=renderPlus;renderPlus=function(){return old()+markup()};
 document.addEventListener('submit',async e=>{
  if(e.target?.id!=='rr-local-test-form')return;e.preventDefault();
- const pub=document.getElementById('rr-local-public'),code=document.getElementById('rr-local-code'),result=document.getElementById('rr-local-result');if(!pub||!code||!result)return;
- result.textContent='Signatur wird geprüft …';let c=null;
- try{c=await verifyLocalTestLicence(code.value,JSON.parse(pub.value))}catch{}
- code.value='';if(!c){result.textContent='Testcode ungültig, abgelaufen oder Prüfschlüssel passt nicht.';return}
- result.textContent='✓ Digital signierte Testlizenz gültig bis '+new Date(c.exp*1000).toLocaleDateString('de-CH')+'. Keine Zahlung und keine produktive Lizenz.';
+ const code=document.getElementById('rr-local-code'),result=document.getElementById('rr-local-result');if(!code||!result)return;
+ result.textContent='Signatur wird geprüft …';
+ const value=code.value;code.value='';
+ const c=await verifyPinnedTestLicence(value);
+ if(!c){result.textContent='Testcode ungültig, abgelaufen oder nicht von Regenwaldreisen ausgestellt.';return}
+ result.textContent='✓ Offiziell signierte Testlizenz gültig bis '+new Date(c.exp*1000).toLocaleDateString('de-CH')+'. Keine Zahlung und keine produktive Lizenz.';
 });
 render();
 })();
-
 </script>
 </body></html>
