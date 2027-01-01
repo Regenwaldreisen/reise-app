@@ -15,6 +15,8 @@ on:
       - 'manifest.webmanifest'
       - '*.webp'
       - '*.png'
+      - 'sync_reise_app.py'
+      - '.github/workflows/sync-reise-app.yml'
 
 concurrency:
   group: regenwaldreisen-pages
@@ -46,9 +48,9 @@ jobs:
           python sync_reise_app.py | tee sync-log.txt
           {
             echo '### Ergebnis des Datenabgleichs'
-            echo '```'
+            echo '~~~'
             cat sync-log.txt
-            echo '```'
+            echo '~~~'
           } >> "$GITHUB_STEP_SUMMARY"
       - name: App-Dateien prüfen
         run: |
@@ -66,12 +68,82 @@ jobs:
           else
             echo 'Keine Datenänderungen.'
           fi
+      - name: Öffentliche Daten auch für Cloudflare Pages aktualisieren
+        run: |
+          set -euo pipefail
+          branch=verkaufsstart-v1.6
+          target="$RUNNER_TEMP/regenwaldreisen-cloudflare"
+          git fetch --no-tags origin "refs/heads/$branch:refs/remotes/origin/$branch"
+          git worktree add --detach "$target" "refs/remotes/origin/$branch"
+          python - "$target" <<'PYTHON'
+          from pathlib import Path
+          import hashlib, json, re, sys
+          root = Path(sys.argv[1])
+          source = Path("app.js").read_text(encoding="utf-8")
+          app = root / "app.js"
+          previous = app.read_text(encoding="utf-8")
+          updated = previous
+          for name in ("countries", "hotels", "parks", "parkSources", "campings", "campingCountries", "campingMap"):
+              pattern = r"^const " + re.escape(name) + r"=(.*);$"
+              values = re.findall(pattern, source, re.M)
+              if len(values) != 1:
+                  raise ValueError("Missing/ambiguous source data: " + name)
+              json.loads(values[0])
+              updated, count = re.subn(pattern, lambda m: "const " + name + "=" + values[0] + ";", updated, flags=re.M)
+              if count != 1:
+                  raise ValueError("Missing/ambiguous production data: " + name)
+          stamp = re.search(r"Stand \d{2}\.\d{2}\.\d{4}", source)
+          if stamp:
+              updated = re.sub(r"Stand \d{2}\.\d{2}\.\d{4}", lambda m: stamp.group(), updated, count=1)
+          if updated != previous:
+              app.write_text(updated, encoding="utf-8")
+          # Keep production-specific app and service-worker logic intact.
+          # Version the offline cache using the complete public asset set.
+          digest = hashlib.sha256()
+          assets = [root / name for name in ("index.html", "style.css", "app.js", "manifest.webmanifest")]
+          assets += sorted(root.glob("*.png")) + sorted(root.glob("*.webp"))
+          for asset in assets:
+              digest.update(asset.name.encode("utf-8"))
+              digest.update(asset.read_bytes())
+          sw = root / "sw.js"
+          old_sw = sw.read_text(encoding="utf-8")
+          new_sw, count = re.subn(r"const CACHE='regenwaldreisen-[^']+';", "const CACHE='regenwaldreisen-cloudflare-" + digest.hexdigest()[:16] + "';", old_sw, count=1)
+          if count != 1:
+              raise ValueError("Cannot update production service-worker cache")
+          if new_sw != old_sw:
+              sw.write_text(new_sw, encoding="utf-8")
+          print("Cloudflare-Daten abgeglichen; Produktionslogik unverändert.")
+          PYTHON
+          node --check "$target/app.js"
+          node --check "$target/sw.js"
+          git -C "$target" diff --check -- app.js sw.js
+          if ! git -C "$target" diff --quiet -- app.js sw.js; then
+            git -C "$target" config user.name 'github-actions[bot]'
+            git -C "$target" config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git -C "$target" add app.js sw.js
+            git -C "$target" commit -m 'Regenwaldreisen: Cloudflare-Datenabgleich'
+            git -C "$target" push origin "HEAD:refs/heads/$branch"
+            echo 'Cloudflare-Produktionszweig aktualisiert.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo 'Cloudflare-Daten unverändert.' >> "$GITHUB_STEP_SUMMARY"
+          fi
+          git worktree remove "$target"
       - name: GitHub Pages vorbereiten
         uses: actions/configure-pages@v5
       - name: Nur öffentliche App-Dateien bereitstellen
         run: |
           mkdir -p _site
           cp index.html style.css app.js sw.js manifest.webmanifest ./*.png ./*.webp _site/
+          # The original test app remains available for local backup/export.
+          python - <<'PYTHON'
+          from pathlib import Path
+          p = Path("_site/index.html")
+          page = p.read_text(encoding="utf-8")
+          banner = '<aside aria-label="App-Umzug" style="max-width:1080px;margin:14px auto;padding:15px 20px;background:#f4e8cf;color:#193f31;border:1px solid #d9c7a0;border-radius:12px;line-height:1.5;"><strong>Die Regenwaldreisen-App ist umgezogen.</strong><br>Diese bisherige Test-App bleibt für die Sicherung deiner gespeicherten Daten verfügbar. Vor dem Wechsel: Basic &amp; Plus → Meine Daten sichern → Sicherung erstellen. Importiere die Sicherung danach in der neuen App. Lösche die alte App erst, wenn die Wiederherstellung geprüft ist.<br><a style="font-weight:bold;color:#193f31;" href="https://regenwaldreisen-reise-app.pages.dev/" target="_blank" rel="noopener noreferrer">Neue Regenwaldreisen-App öffnen</a></aside>'
+          if "</header>" not in page:
+              raise ValueError("Legacy-App: Kopfbereich fehlt")
+          p.write_text(page.replace("</header>", "</header>" + banner, 1), encoding="utf-8")
+          PYTHON
           touch _site/.nojekyll
       - name: GitHub-Pages-Artefakt hochladen
         uses: actions/upload-pages-artifact@v4
